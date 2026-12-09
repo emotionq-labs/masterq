@@ -1,0 +1,26 @@
+# Changelog
+
+All notable changes to this project are documented here.
+Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-10
+
+### Added
+- `masterq-core`: EBU R128 measurement (integrated LUFS, LRA, true peak), mastering chain
+  (high-pass, tilt EQ, bass-mono, compressor, true-peak limiter, TPDF dither), YAML presets,
+  track and album pipelines.
+- `masterq recommend`: analysis-based parameter recommendation with reasons and warnings.
+- `masterq-cli`: `track`, `album`, `analyze`, `recommend`, `preset` commands; `--json` output;
+  exit code `2` when the loudness/true-peak spec is not met.
+- Album mode: inter-track loudness matching, deviation check, optional continuous file with gaps;
+  same-name files in several formats resolve to the best (lossless) one.
+- Built-in presets `streaming`, `loud`, `warm`.
+- Dual license MIT OR Apache-2.0; CI on Linux, macOS and Windows.
+- Release workflow publishing CLI binaries (Linux x86_64, macOS arm64/x86_64, Windows x86_64) with SHA-256 checksums.
+
+### Known limitations
+- WAV output only (no MP3/FLAC encoding yet).
+- No sample-rate conversion; `--concat` rejects tracks with different sample rates.
+- GUI is planned and not included.
