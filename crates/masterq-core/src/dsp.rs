@@ -1,0 +1,287 @@
+//! DSP building blocks: biquad filters, bass-mono, compressor, lookahead limiter.
+use std::f64::consts::PI;
+
+#[derive(Clone, Copy, Default)]
+pub struct Biquad {
+    b0: f64,
+    b1: f64,
+    b2: f64,
+    a1: f64,
+    a2: f64,
+    z1: f64,
+    z2: f64,
+}
+
+impl Biquad {
+    fn from(b0: f64, b1: f64, b2: f64, a0: f64, a1: f64, a2: f64) -> Self {
+        Self {
+            b0: b0 / a0,
+            b1: b1 / a0,
+            b2: b2 / a0,
+            a1: a1 / a0,
+            a2: a2 / a0,
+            z1: 0.0,
+            z2: 0.0,
+        }
+    }
+    pub fn highpass(fs: f64, f0: f64, q: f64) -> Self {
+        let w = 2.0 * PI * f0 / fs;
+        let (s, c) = (w.sin(), w.cos());
+        let a = s / (2.0 * q);
+        Self::from(
+            (1.0 + c) / 2.0,
+            -(1.0 + c),
+            (1.0 + c) / 2.0,
+            1.0 + a,
+            -2.0 * c,
+            1.0 - a,
+        )
+    }
+    pub fn lowpass(fs: f64, f0: f64, q: f64) -> Self {
+        let w = 2.0 * PI * f0 / fs;
+        let (s, c) = (w.sin(), w.cos());
+        let a = s / (2.0 * q);
+        Self::from(
+            (1.0 - c) / 2.0,
+            1.0 - c,
+            (1.0 - c) / 2.0,
+            1.0 + a,
+            -2.0 * c,
+            1.0 - a,
+        )
+    }
+    pub fn low_shelf(fs: f64, f0: f64, gain_db: f64) -> Self {
+        Self::shelf(fs, f0, gain_db, false)
+    }
+    pub fn high_shelf(fs: f64, f0: f64, gain_db: f64) -> Self {
+        Self::shelf(fs, f0, gain_db, true)
+    }
+    fn shelf(fs: f64, f0: f64, gain_db: f64, high: bool) -> Self {
+        let a = 10f64.powf(gain_db / 40.0);
+        let w = 2.0 * PI * f0 / fs;
+        let (s, c) = (w.sin(), w.cos());
+        let alpha = s / 2.0 * 2f64.sqrt(); // S = 1
+        let tsa = 2.0 * a.sqrt() * alpha;
+        if high {
+            Self::from(
+                a * ((a + 1.0) + (a - 1.0) * c + tsa),
+                -2.0 * a * ((a - 1.0) + (a + 1.0) * c),
+                a * ((a + 1.0) + (a - 1.0) * c - tsa),
+                (a + 1.0) - (a - 1.0) * c + tsa,
+                2.0 * ((a - 1.0) - (a + 1.0) * c),
+                (a + 1.0) - (a - 1.0) * c - tsa,
+            )
+        } else {
+            Self::from(
+                a * ((a + 1.0) - (a - 1.0) * c + tsa),
+                2.0 * a * ((a - 1.0) - (a + 1.0) * c),
+                a * ((a + 1.0) - (a - 1.0) * c - tsa),
+                (a + 1.0) + (a - 1.0) * c + tsa,
+                -2.0 * ((a - 1.0) + (a + 1.0) * c),
+                (a + 1.0) + (a - 1.0) * c - tsa,
+            )
+        }
+    }
+    #[inline]
+    pub fn process(&mut self, x: f64) -> f64 {
+        let y = self.b0 * x + self.z1;
+        self.z1 = self.b1 * x - self.a1 * y + self.z2;
+        self.z2 = self.b2 * x - self.a2 * y;
+        y
+    }
+}
+
+/// 4th-order (cascaded Butterworth) filter helper.
+pub fn butter4_hp(fs: f64, f0: f64) -> [Biquad; 2] {
+    [
+        Biquad::highpass(fs, f0, 0.5412),
+        Biquad::highpass(fs, f0, 1.3066),
+    ]
+}
+pub fn butter4_lp(fs: f64, f0: f64) -> [Biquad; 2] {
+    [
+        Biquad::lowpass(fs, f0, 0.5412),
+        Biquad::lowpass(fs, f0, 1.3066),
+    ]
+}
+
+pub fn highpass(channels: &mut [Vec<f32>], fs: f64, f0: f64) {
+    if f0 <= 0.0 {
+        return;
+    }
+    for ch in channels {
+        let mut f = butter4_hp(fs, f0);
+        for s in ch.iter_mut() {
+            let t = f[0].process(*s as f64);
+            *s = f[1].process(t) as f32;
+        }
+    }
+}
+
+pub fn tilt(channels: &mut [Vec<f32>], fs: f64, db: f64) {
+    if db == 0.0 {
+        return;
+    }
+    for ch in channels {
+        let mut lo = Biquad::low_shelf(fs, 250.0, -db / 2.0);
+        let mut hi = Biquad::high_shelf(fs, 4000.0, db / 2.0);
+        for s in ch.iter_mut() {
+            let t = lo.process(*s as f64);
+            *s = hi.process(t) as f32;
+        }
+    }
+}
+
+/// Make content below `f0` mono (stereo only). Uses a complementary LR split:
+/// high = x - lowpass(x), so the sum of bands is flat in magnitude.
+pub fn bass_mono(channels: &mut [Vec<f32>], fs: f64, f0: f64) {
+    if f0 <= 0.0 || channels.len() != 2 {
+        return;
+    }
+    let n = channels[0].len();
+    let mut lp = [butter4_lp(fs, f0), butter4_lp(fs, f0)];
+    for i in 0..n {
+        let l = channels[0][i] as f64;
+        let r = channels[1][i] as f64;
+        let t = lp[0][0].process(l);
+        let ll = lp[0][1].process(t);
+        let t = lp[1][0].process(r);
+        let lr = lp[1][1].process(t);
+        let mono_low = (ll + lr) * 0.5;
+        channels[0][i] = (l - ll + mono_low) as f32;
+        channels[1][i] = (r - lr + mono_low) as f32;
+    }
+}
+
+/// Stereo-linked feed-forward peak compressor with soft knee-free ratio.
+pub fn compress(
+    channels: &mut [Vec<f32>],
+    fs: f64,
+    thr_db: f64,
+    ratio: f64,
+    atk_ms: f64,
+    rel_ms: f64,
+) {
+    if ratio <= 1.0 || channels.is_empty() {
+        return;
+    }
+    let n = channels[0].len();
+    let a_a = (-1.0 / (atk_ms.max(0.1) * 0.001 * fs)).exp();
+    let a_r = (-1.0 / (rel_ms.max(1.0) * 0.001 * fs)).exp();
+    let mut env_db = -120.0f64;
+    for i in 0..n {
+        let peak = channels
+            .iter()
+            .map(|c| c[i].abs() as f64)
+            .fold(0.0, f64::max);
+        let lvl = if peak > 1e-6 {
+            20.0 * peak.log10()
+        } else {
+            -120.0
+        };
+        let coef = if lvl > env_db { a_a } else { a_r };
+        env_db = coef * env_db + (1.0 - coef) * lvl;
+        let over = env_db - thr_db;
+        let gr_db = if over > 0.0 {
+            -over * (1.0 - 1.0 / ratio)
+        } else {
+            0.0
+        };
+        let g = 10f64.powf(gr_db / 20.0) as f32;
+        for c in channels.iter_mut() {
+            c[i] *= g;
+        }
+    }
+}
+
+/// Lookahead peak limiter. Detection uses 4x linear-interpolated inter-sample
+/// peak estimates, so the true-peak overshoot is small; the pipeline verifies
+/// the final true peak with a proper meter and trims if needed.
+pub fn limit(
+    channels: &mut [Vec<f32>],
+    fs: f64,
+    ceiling_db: f64,
+    lookahead_ms: f64,
+    release_ms: f64,
+) {
+    if channels.is_empty() {
+        return;
+    }
+    let n = channels[0].len();
+    let ceil = 10f64.powf(ceiling_db / 20.0);
+    let la = ((lookahead_ms * 0.001 * fs) as usize).max(1);
+    // Required gain per sample.
+    let mut need = vec![1.0f64; n];
+    for i in 0..n {
+        let mut p = 0.0f64;
+        for c in channels.iter() {
+            let a = c[i] as f64;
+            p = p.max(a.abs());
+            if i + 1 < n {
+                let b = c[i + 1] as f64;
+                for k in 1..4 {
+                    let t = k as f64 / 4.0;
+                    p = p.max((a + (b - a) * t).abs());
+                }
+            }
+        }
+        if p > ceil {
+            need[i] = ceil / p;
+        }
+    }
+    // Sliding-window minimum over [i-la, i] equivalent: gain at i = min(need[i..i+la]).
+    let mut min_g = vec![1.0f64; n];
+    let mut dq: std::collections::VecDeque<usize> = std::collections::VecDeque::new();
+    for j in (0..n).rev() {
+        while let Some(&b) = dq.back() {
+            if need[b] >= need[j] {
+                dq.pop_back();
+            } else {
+                break;
+            }
+        }
+        dq.push_back(j);
+        while let Some(&f) = dq.front() {
+            if f >= j + la {
+                dq.pop_front();
+            } else {
+                break;
+            }
+        }
+        min_g[j] = need[*dq.front().unwrap()];
+    }
+    // Smooth: instant attack across lookahead via moving average, release by exponential.
+    let rel = (-1.0 / (release_ms.max(1.0) * 0.001 * fs)).exp();
+    let mut smooth = vec![1.0f64; n];
+    let mut g = 1.0f64;
+    for j in 0..n {
+        let target = min_g[j];
+        g = if target < g {
+            target
+        } else {
+            rel * g + (1.0 - rel) * target
+        };
+        smooth[j] = g.min(1.0);
+    }
+    // Averaging window to remove attack discontinuities, then re-clamp with min_g.
+    let mut acc = 0.0f64;
+    let mut avg = vec![1.0f64; n];
+    for j in 0..n {
+        acc += smooth[j];
+        if j >= la {
+            acc -= smooth[j - la];
+        }
+        let cnt = (j + 1).min(la) as f64;
+        avg[j] = acc / cnt;
+    }
+    // Delay audio by la/2 to align gain smoothing; apply gain = min(avg, min_g-aligned).
+    let d = la / 2;
+    for c in channels.iter_mut() {
+        let orig = c.clone();
+        for j in 0..n {
+            let src = j.saturating_sub(d);
+            let gain = avg[j].min(min_g[src.min(n - 1)]).min(1.0);
+            c[j] = (orig[src] as f64 * gain) as f32;
+        }
+    }
+}

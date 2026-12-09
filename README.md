@@ -1,0 +1,45 @@
+# masterq
+
+> **AI Native** — masterq is built AI-native: designed, written and iterated together with AI (Claude), and its CLI is engineered to be driven by AI agents as a first-class user (`--json` output, deterministic exit codes, non-destructive defaults).
+>
+> **AI Native 제작** — 이 프로젝트는 AI와 함께 설계·구현한 AI Native 프로젝트이며, CLI는 AI 에이전트가 직접 호출하도록(`--json` 출력, 결정적 exit code, 비파괴 기본값) 설계되었습니다.
+
+Cross-platform (macOS · Windows · Linux) music mastering tool with a **CLI** and a **GUI**, built in Rust. No ffmpeg required.
+
+- EBU R128 loudness (integrated LUFS / LRA / true peak) measurement
+- Mastering chain: high-pass → tilt EQ → bass-mono → compressor → loudness match → true-peak limiter → dither
+- **Recommendation**: `masterq recommend` analyzes audio (loudness, dynamics, spectral balance, low-end stereo width, clipping, phase) and suggests mastering parameters, each with a reason
+- Album mode: loudness matching across tracks, deviation check, optional continuous file with gaps
+- YAML presets (`streaming`, `loud`, `warm` built in)
+- Non-destructive: originals are never modified; output goes to `mastered/`
+
+## Install
+
+```bash
+cargo install --git https://github.com/emotionq-labs/masterq masterq-cli
+```
+
+## Usage
+
+```bash
+masterq analyze ./album --json
+masterq track song.wav --lufs -14 --tp -1.0
+masterq recommend ./album --goal streaming --save my.yaml   # analyze + suggest (with reasons)
+masterq album ./album --preset my.yaml
+masterq album ./album --preset streaming --gap 2 --concat
+masterq preset list
+```
+
+Recommendations are rule-based heuristics (not a trained model); review the printed reasons before applying.
+
+Exit codes: `0` ok · `2` spec not met (LUFS/true-peak/deviation) · other = error.
+
+## Status
+
+CLI and core are implemented. GUI (Tauri) is planned (`crates/masterq-gui`).
+
+## License
+
+Licensed under either of [Apache License 2.0](LICENSE-APACHE) or [MIT license](LICENSE-MIT) at your option.
+
+Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in this project shall be dual licensed as above, without any additional terms or conditions.
