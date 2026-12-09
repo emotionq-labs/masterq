@@ -5,6 +5,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ## [Unreleased]
 
+### Changed
+- CI runs on pushes to `main`/`develop` and on pull requests only, and cancels superseded runs
+  (avoids duplicate runs and macOS runner queue pressure).
+
+### Docs
+- README: install from prebuilt release binaries with checksum verification.
+
 ## [0.1.0] - 2026-12-10
 
 ### Added
