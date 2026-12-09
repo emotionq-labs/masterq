@@ -5,7 +5,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ## [Unreleased]
 
-## [0.1.0] - Unreleased
+## [0.1.0] - 2026-12-10
 
 ### Added
 - `masterq-core`: EBU R128 measurement (integrated LUFS, LRA, true peak), mastering chain
@@ -18,6 +18,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
   same-name files in several formats resolve to the best (lossless) one.
 - Built-in presets `streaming`, `loud`, `warm`.
 - Dual license MIT OR Apache-2.0; CI on Linux, macOS and Windows.
+- Release workflow publishing CLI binaries (Linux x86_64, macOS arm64/x86_64, Windows x86_64) with SHA-256 checksums.
 
 ### Known limitations
 - WAV output only (no MP3/FLAC encoding yet).
