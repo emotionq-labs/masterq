@@ -1,5 +1,7 @@
 # Changelog
 
+**English** · [한국어](CHANGELOG.ko.md)
+
 All notable changes to this project are documented here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
@@ -18,6 +20,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ### Docs
 - README: install from prebuilt release binaries with checksum verification.
+- All documentation is now bilingual (English + Korean): `README.ko.md`, `CONTRIBUTING.ko.md`, `CHANGELOG.ko.md`;
+  release notes carry both languages. Added project `CLAUDE.md` with this rule.
 
 ## [0.1.0] - 2026-12-10
 

@@ -1,0 +1,25 @@
+# masterq — project guidelines
+
+Open-source cross-platform music mastering tool (Rust core · CLI · planned Tauri GUI). Hosted at `emotionq-labs/masterq`.
+
+## Documentation must be bilingual (English + Korean)
+
+- Every user-facing document exists in **English and Korean**: `README.md` + `README.ko.md`,
+  `CONTRIBUTING.md` + `CONTRIBUTING.ko.md`, `CHANGELOG.md` + `CHANGELOG.ko.md`. Any new document (e.g. under `docs/`)
+  follows the same pattern: `<name>.md` (English) and `<name>.ko.md` (Korean), cross-linked at the top.
+- Change both languages **in the same PR**. The two must stay equivalent in content; do not let one drift.
+- **GitHub Release notes** contain the English changelog section followed by the Korean one
+  (assembled by `.github/workflows/release.yml` from `CHANGELOG.md` and `CHANGELOG.ko.md`).
+  A new version entry must exist in both changelogs before tagging.
+- **Pull request descriptions** are written in English and Korean.
+- CLI `--help` and runtime messages stay English. Code comments in English.
+- Commit messages follow the contributor's convention (Korean or English; see `CONTRIBUTING.md`).
+
+## Workflow
+
+- Git flow + SemVer — see `CONTRIBUTING.md`. PRs target `develop`; `main` and `develop` are protected (PR + 3 CI checks).
+- Before pushing: `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`
+  (also with `--features mp3` when touching encoding).
+- Licensing: `MIT OR Apache-2.0`. Do not add dependencies with incompatible licenses to the default build
+  (LGPL LAME is isolated behind the opt-in `mp3` feature and excluded from release binaries).
+- Never modify user audio in place; output goes to `mastered/` unless `--overwrite`.

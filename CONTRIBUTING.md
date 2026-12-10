@@ -1,5 +1,7 @@
 # Contributing to masterq
 
+**English** · [한국어](CONTRIBUTING.ko.md)
+
 masterq follows **Git flow** and **Semantic Versioning**.
 
 ## Branches
@@ -36,6 +38,13 @@ SemVer: `MAJOR` for breaking CLI/preset-format changes, `MINOR` for backwards-co
 ## Commits
 
 Clear, imperative summaries. Korean or English is fine. Keep unrelated changes in separate commits.
+
+## Documentation language
+
+All documentation is written in **both English and Korean**: `README.md`/`README.ko.md`,
+`CONTRIBUTING.md`/`CONTRIBUTING.ko.md`, `CHANGELOG.md`/`CHANGELOG.ko.md`. GitHub Release notes contain
+the English section followed by the Korean section (the release workflow assembles them from the two
+changelogs). Update both files in the same pull request, and write PR descriptions in both languages.
 
 ## Before you push
 
