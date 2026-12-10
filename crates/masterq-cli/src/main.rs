@@ -1,8 +1,8 @@
 use anyhow::{bail, Context, Result};
 use clap::{Parser, Subcommand};
 use masterq_core::{
-    analyze, audio, encode, master_album, master_track, measure, recommend, recommend_album,
-    AlbumOptions, BitDepth, EncodeOptions, Goal, OutputFormat, Preset,
+    analyze, audio, encode, master_album, master_track, measure, pipeline::to_rate, recommend,
+    recommend_album, AlbumOptions, BitDepth, EncodeOptions, Goal, OutputFormat, Preset,
 };
 use std::path::{Path, PathBuf};
 
@@ -34,6 +34,10 @@ struct Common {
     /// MP3 bitrate in kbps (96|128|160|192|224|256|320)
     #[arg(long)]
     mp3_kbps: Option<u32>,
+    /// Output sample rate in Hz (default: keep each input's rate; `album --concat` with mixed
+    /// rates converts to the highest one)
+    #[arg(long)]
+    sample_rate: Option<u32>,
     /// Emit machine-readable JSON on stdout
     #[arg(long)]
     json: bool,
@@ -128,6 +132,9 @@ fn load_preset(c: &Common) -> Result<Preset> {
     if let Some(k) = c.mp3_kbps {
         p.mp3_kbps = k;
     }
+    if let Some(r) = c.sample_rate {
+        p.sample_rate = r;
+    }
     p.validate()?;
     Ok(p)
 }
@@ -161,8 +168,10 @@ fn main() -> Result<()> {
             if out == input {
                 bail!("output equals input; choose another path");
             }
-            let a = audio::read(&input)?;
-            let (m, rep) = master_track(&a, &p, &input.file_name().unwrap().to_string_lossy())?;
+            let target = (p.sample_rate != 0).then_some(p.sample_rate);
+            let (a, from) = to_rate(audio::read(&input)?, target)?;
+            let (m, mut rep) = master_track(&a, &p, &input.file_name().unwrap().to_string_lossy())?;
+            rep.resampled_from_hz = from;
             encode::write(
                 &out,
                 &m,
@@ -227,6 +236,9 @@ fn main() -> Result<()> {
                     )?
                 );
             } else {
+                if let Some(r) = rep.sample_rate_hz {
+                    println!("sample rate: {r} Hz");
+                }
                 for t in &rep.tracks {
                     println!(
                         "{:<40} {:>6.1} -> {:>6.1} LUFS  TP {:>6.2}  [{}]",

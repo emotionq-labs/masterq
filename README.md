@@ -46,11 +46,16 @@ masterq recommend ./album --goal streaming --save my.yaml   # analyze + suggest 
 masterq album ./album --preset my.yaml
 masterq album ./album --preset streaming --gap 2 --concat
 masterq track song.wav --format flac            # lossless FLAC (16/24-bit)
+masterq track song.wav --sample-rate 48000      # resample to 48 kHz before mastering
 masterq preset list
 ```
 
 **Output formats:** `wav` (default), `flac`, and `mp3`. MP3 uses LAME (LGPL-3.0), so it is an opt-in
 build feature and is not in the prebuilt binaries: `cargo install --git https://github.com/emotionq-labs/masterq masterq-cli --features mp3`.
+
+**Sample rate:** by default each track keeps its own rate. `--sample-rate N` (or `sample_rate:` in a preset) converts
+to `N` Hz *before* the DSP chain, so the true-peak limiter guards the final signal. `album --concat` with mixed rates
+automatically converts every track to the highest rate found.
 
 Recommendations are rule-based heuristics (not a trained model); review the printed reasons before applying.
 

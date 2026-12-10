@@ -75,6 +75,35 @@ impl Audio {
     }
 }
 
+/// Read only the container header and return the sample rate (no decoding).
+pub fn probe_sample_rate(path: &Path) -> Result<u32> {
+    use symphonia::core::formats::probe::Hint;
+    use symphonia::core::formats::{FormatOptions, TrackType};
+    use symphonia::core::io::MediaSourceStream;
+    use symphonia::core::meta::MetadataOptions;
+
+    let file = std::fs::File::open(path)?;
+    let mss = MediaSourceStream::new(Box::new(file), Default::default());
+    let mut hint = Hint::new();
+    if let Some(ext) = path.extension().and_then(|e| e.to_str()) {
+        hint.with_extension(ext);
+    }
+    let format = symphonia::default::get_probe()
+        .probe(
+            &hint,
+            mss,
+            FormatOptions::default(),
+            MetadataOptions::default(),
+        )
+        .map_err(|e| Error::Decode(format!("{}: {e}", path.display())))?;
+    format
+        .default_track(TrackType::Audio)
+        .and_then(|t| t.codec_params.as_ref())
+        .and_then(|p| p.audio())
+        .and_then(|a| a.sample_rate)
+        .ok_or_else(|| Error::Decode(format!("no sample rate in {}", path.display())))
+}
+
 pub fn read(path: &Path) -> Result<Audio> {
     use symphonia::core::codecs::audio::AudioDecoderOptions;
     use symphonia::core::errors::Error as SErr;

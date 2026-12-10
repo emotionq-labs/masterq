@@ -5,6 +5,7 @@ use crate::encode::{self, EncodeOptions, OutputFormat};
 use crate::error::{Error, Result};
 use crate::measure::{measure, Loudness};
 use crate::preset::Preset;
+use crate::resample::resample;
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 
@@ -16,7 +17,21 @@ pub struct TrackReport {
     pub target_lufs: f64,
     pub true_peak_ceiling_dbtp: f64,
     pub gain_applied_db: f64,
+    /// Original sample rate when the track was resampled before mastering.
+    pub resampled_from_hz: Option<u32>,
     pub pass: bool,
+}
+
+/// Resample `a` to `target` (if set and different) before mastering. Returns the original rate
+/// when a conversion happened.
+pub fn to_rate(a: Audio, target: Option<u32>) -> Result<(Audio, Option<u32>)> {
+    match target {
+        Some(t) if t != a.sample_rate => {
+            let from = a.sample_rate;
+            Ok((resample(&a, t)?, Some(from)))
+        }
+        _ => Ok((a, None)),
+    }
 }
 
 pub fn master(audio: &Audio, p: &Preset) -> Result<(Audio, Loudness, f64)> {
@@ -91,6 +106,7 @@ pub fn master_track(audio: &Audio, p: &Preset, name: &str) -> Result<(Audio, Tra
             target_lufs: p.target_lufs,
             true_peak_ceiling_dbtp: p.true_peak_dbtp,
             gain_applied_db: gain,
+            resampled_from_hz: None,
             pass,
         },
     ))
@@ -102,6 +118,8 @@ pub struct AlbumReport {
     pub max_deviation_lu: f64,
     pub tolerance_lu: f64,
     pub gap_secs: f64,
+    /// Sample rate every track was converted to (None = tracks kept their own rates).
+    pub sample_rate_hz: Option<u32>,
     pub concat_file: Option<String>,
     pub pass: bool,
 }
@@ -177,13 +195,27 @@ pub fn master_album(
         dither: p.dither,
         mp3_kbps: p.mp3_kbps,
     };
+    // Output rate: the preset's, else (concat only) the highest input rate if rates are mixed.
+    let target_rate = if p.sample_rate != 0 {
+        Some(p.sample_rate)
+    } else if opts.concat {
+        let rates = files
+            .iter()
+            .map(|f| audio::probe_sample_rate(f))
+            .collect::<Result<Vec<_>>>()?;
+        let max = rates.iter().copied().max().unwrap_or(0);
+        rates.iter().any(|&r| r != max).then_some(max)
+    } else {
+        None
+    };
     let mut reports = Vec::new();
     let mut concat: Option<Audio> = None;
     for (i, f) in files.iter().enumerate() {
         let name = f.file_name().unwrap().to_string_lossy().to_string();
         progress(i + 1, files.len(), &name);
-        let a = audio::read(f)?;
-        let (out, rep) = master_track(&a, p, &name)?;
+        let (a, from) = to_rate(audio::read(f)?, target_rate)?;
+        let (out, mut rep) = master_track(&a, p, &name)?;
+        rep.resampled_from_hz = from;
         if !opts.dry_run {
             let stem = f.file_stem().unwrap().to_string_lossy();
             encode::write(
@@ -226,6 +258,7 @@ pub fn master_album(
         max_deviation_lu: max_dev,
         tolerance_lu: p.match_tolerance_lu,
         gap_secs: p.gap_secs,
+        sample_rate_hz: target_rate,
         concat_file,
         pass,
     })
