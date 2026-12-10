@@ -2,6 +2,7 @@
 pub mod analysis;
 pub mod audio;
 pub mod dsp;
+pub mod encode;
 pub mod error;
 pub mod measure;
 pub mod pipeline;
@@ -9,6 +10,7 @@ pub mod preset;
 
 pub use analysis::{analyze, recommend, recommend_album, Analysis, Goal, Recommendation};
 pub use audio::{Audio, BitDepth};
+pub use encode::{EncodeOptions, OutputFormat};
 pub use error::{Error, Result};
 pub use measure::{measure, Loudness};
 pub use pipeline::{master_album, master_track, AlbumOptions, AlbumReport, TrackReport};
@@ -87,5 +89,59 @@ mod tests {
         let p = Preset::default();
         let q = Preset::from_yaml(&p.to_yaml()).unwrap();
         assert_eq!(p.target_lufs, q.target_lufs);
+    }
+
+    #[test]
+    fn flac_roundtrip_is_lossless_vs_wav() {
+        use crate::audio::{self, Audio, BitDepth};
+        use crate::encode::{self, EncodeOptions, OutputFormat};
+        let sr = 48000u32;
+        let n = sr as usize * 3;
+        let l: Vec<f32> = (0..n).map(|i| 0.5 * (i as f32 * 0.05).sin()).collect();
+        let r: Vec<f32> = (0..n).map(|i| 0.3 * (i as f32 * 0.031).sin()).collect();
+        let a = Audio {
+            sample_rate: sr,
+            channels: vec![l, r],
+        };
+        let dir = tempfile::tempdir().unwrap();
+        let mk = |f, name: &str| {
+            let p = dir.path().join(name);
+            let o = EncodeOptions {
+                format: f,
+                depth: BitDepth::B24,
+                dither: true,
+                mp3_kbps: 320,
+            };
+            encode::write(&p, &a, &o).unwrap();
+            audio::read(&p).unwrap()
+        };
+        let w = mk(OutputFormat::Wav, "a.wav");
+        let f = mk(OutputFormat::Flac, "a.flac");
+        assert_eq!(w.frames(), f.frames());
+        assert_eq!(w.channels, f.channels);
+    }
+
+    #[cfg(feature = "mp3")]
+    #[test]
+    fn mp3_encodes_and_decodes() {
+        use crate::audio::{self, Audio, BitDepth};
+        use crate::encode::{self, EncodeOptions, OutputFormat};
+        let n = 48000 * 2;
+        let s: Vec<f32> = (0..n).map(|i| 0.4 * (i as f32 * 0.05).sin()).collect();
+        let a = Audio {
+            sample_rate: 48000,
+            channels: vec![s.clone(), s],
+        };
+        let p = tempfile::tempdir().unwrap().keep().join("a.mp3");
+        let o = EncodeOptions {
+            format: OutputFormat::Mp3,
+            depth: BitDepth::B24,
+            dither: false,
+            mp3_kbps: 192,
+        };
+        encode::write(&p, &a, &o).unwrap();
+        let d = audio::read(&p).unwrap();
+        assert_eq!(d.channels.len(), 2);
+        assert!(d.frames() > 48000);
     }
 }
