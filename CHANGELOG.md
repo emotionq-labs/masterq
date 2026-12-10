@@ -17,8 +17,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
   Conversion runs before the DSP chain so the true-peak limiter protects the final signal.
 - `album --concat` no longer rejects tracks with different sample rates: all tracks are converted to the highest
   rate found. Reports gain `sample_rate_hz` (album) and `resampled_from_hz` (track).
+- Desktop GUI (`crates/masterq-gui`, Tauri 2): drag & drop or open a file/album folder, analysis table, recommendation
+  with reasons, preset selection and editing, mastering with progress, result table and JSON report copy. Same core as
+  the CLI; non-destructive (output folder can never be the input folder; single-track output never replaces a file).
+  Static frontend (no Node build step); the `mp3` feature is not enabled in the GUI. Waveform and A/B listening, installers
+  and release bundling are not included yet.
 
 ### Changed
+- CI installs the WebKitGTK development packages on Linux so the GUI crate builds in the workspace checks.
 - CI runs on pushes to `main`/`develop` and on pull requests only, and cancels superseded runs
   (avoids duplicate runs and macOS runner queue pressure).
 

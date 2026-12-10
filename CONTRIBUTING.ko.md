@@ -54,4 +54,11 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
 
+## GUI 작업
+
+`crates/masterq-gui`는 Tauri 2 앱이며, 프런트엔드는 `crates/masterq-gui/ui/`의 정적 파일(순수 HTML/JS/CSS, Node 빌드 단계 없음)입니다.
+오디오 로직은 `masterq-core`에 두고, `masterq-gui/src/ops.rs`에는 GUI와 무관한 동작(단위 테스트 포함)을 두며 `lib.rs`는
+이를 Tauri 커맨드로 감싸기만 합니다. `cargo run -p masterq-gui`로 실행합니다. Linux에서는 먼저
+[WebKitGTK 사전 요구 사항](https://v2.tauri.app/start/prerequisites/#linux)을 설치하세요. GUI 크레이트에서 `mp3` feature를 켜지 마세요(LGPL 격리).
+
 기여하면 기여물이 MIT OR Apache-2.0 이중 라이선스로 제공되는 데 동의한 것으로 봅니다.

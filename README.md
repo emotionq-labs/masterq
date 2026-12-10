@@ -63,7 +63,22 @@ Exit codes: `0` ok · `2` spec not met (LUFS/true-peak/deviation) · other = err
 
 ## Status
 
-CLI and core are implemented. GUI (Tauri) is planned (`crates/masterq-gui`).
+CLI, core and a first desktop GUI (Tauri, `crates/masterq-gui`) are implemented.
+
+## GUI
+
+The desktop app drives the same core as the CLI: drop a file or an album folder (or use the open buttons), review the
+analysis, get a recommendation or pick a preset, tweak the settings, and master with a progress bar. Originals are never
+modified; output goes to `mastered/` next to the input (or a folder you choose, never the input folder itself).
+Waveform view and loudness-matched A/B listening are not implemented yet.
+
+```bash
+cargo run -p masterq-gui --release     # run from source
+```
+
+On Linux you need the WebKitGTK development packages first (see the
+[Tauri prerequisites](https://v2.tauri.app/start/prerequisites/#linux)). Installers (`.dmg` / `.msi` / `.AppImage`)
+are not published yet; the GUI is not part of the prebuilt CLI archives.
 
 ## License
 

@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>masterq</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header>
+    <h1>masterq</h1>
+    <span class="tag">AI Native mastering</span>
+    <span id="version" class="muted"></span>
+  </header>
+
+  <main>
+    <section id="drop" class="drop">
+      <p id="drop-text">Drop an audio file or an album folder here</p>
+      <div class="row">
+        <button id="open-file">Open file…</button>
+        <button id="open-folder">Open folder…</button>
+      </div>
+      <p id="source" class="muted"></p>
+    </section>
+
+    <section id="analysis-box" hidden>
+      <h2>Analysis</h2>
+      <div class="table-wrap"><table id="analysis"></table></div>
+    </section>
+
+    <section id="settings-box" hidden>
+      <h2>Settings</h2>
+      <div class="row wrap">
+        <label>Preset <select id="preset"></select></label>
+        <label>Goal
+          <select id="goal">
+            <option value="streaming">streaming (−14 LUFS)</option>
+            <option value="balanced">balanced (−12 LUFS)</option>
+            <option value="loud">loud (−10 LUFS)</option>
+          </select>
+        </label>
+        <button id="recommend">Recommend from analysis</button>
+      </div>
+      <ul id="reasons" class="reasons"></ul>
+
+      <div class="grid" id="fields"></div>
+
+      <div class="row wrap">
+        <label class="check"><input type="checkbox" id="concat" /> Also write one continuous album file (folders only)</label>
+        <label class="check"><input type="checkbox" id="dry-run" /> Dry run (measure only, write nothing)</label>
+      </div>
+      <div class="row wrap">
+        <button id="pick-out">Output folder…</button>
+        <span id="out-dir" class="muted">default: <code>mastered/</code> next to the input</span>
+        <button id="clear-out" hidden>Reset</button>
+      </div>
+      <div class="row">
+        <button id="run" class="primary">Master</button>
+        <progress id="bar" value="0" max="1" hidden></progress>
+        <span id="status" class="muted"></span>
+      </div>
+    </section>
+
+    <section id="result-box" hidden>
+      <h2>Result</h2>
+      <p id="summary"></p>
+      <div class="table-wrap"><table id="result"></table></div>
+      <div class="row">
+        <button id="copy-report">Copy JSON report</button>
+        <span id="copied" class="muted"></span>
+      </div>
+    </section>
+
+    <p id="error" class="error" role="alert" hidden></p>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
