@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/masterq-core", "crates/masterq-cli"]
+members = ["crates/masterq-core", "crates/masterq-cli", "crates/masterq-gui"]
 
 [workspace.package]
 version = "0.1.0"

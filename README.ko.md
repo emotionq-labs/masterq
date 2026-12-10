@@ -61,7 +61,20 @@ masterq preset list
 
 ## 현황
 
-CLI와 코어는 구현되어 있습니다. GUI(Tauri)는 계획 단계입니다(`crates/masterq-gui`).
+CLI, 코어, 그리고 첫 데스크톱 GUI(Tauri, `crates/masterq-gui`)가 구현되어 있습니다.
+
+## GUI
+
+데스크톱 앱은 CLI와 같은 코어를 사용합니다. 파일이나 앨범 폴더를 끌어다 놓거나(또는 열기 버튼 사용) 분석 결과를 확인하고,
+추천을 받거나 프리셋을 골라 설정을 조정한 뒤 진행률을 보며 마스터링합니다. 원본은 수정하지 않으며, 결과는 입력 옆의
+`mastered/`(또는 직접 고른 폴더, 단 입력 폴더 자체는 불가)에 저장됩니다. 파형 보기와 라우드니스 보정 A/B 청취는 아직 없습니다.
+
+```bash
+cargo run -p masterq-gui --release     # 소스에서 실행
+```
+
+Linux에서는 먼저 WebKitGTK 개발 패키지가 필요합니다([Tauri 사전 요구 사항](https://v2.tauri.app/start/prerequisites/#linux) 참고).
+설치 파일(`.dmg` / `.msi` / `.AppImage`)은 아직 배포하지 않으며, GUI는 빌드된 CLI 아카이브에 포함되지 않습니다.
 
 ## 라이선스
 

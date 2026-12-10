@@ -1,6 +1,6 @@
 # masterq — project guidelines
 
-Open-source cross-platform music mastering tool (Rust core · CLI · planned Tauri GUI). Hosted at `emotionq-labs/masterq`.
+Open-source cross-platform music mastering tool (Rust core · CLI · Tauri GUI). Hosted at `emotionq-labs/masterq`.
 
 ## Documentation must be bilingual (English + Korean)
 
