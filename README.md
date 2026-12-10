@@ -1,5 +1,7 @@
 # masterq
 
+**English** · [한국어](README.ko.md)
+
 > **AI Native** — masterq is built AI-native: designed, written and iterated together with AI (Claude), and its CLI is engineered to be driven by AI agents as a first-class user (`--json` output, deterministic exit codes, non-destructive defaults).
 >
 > **AI Native 제작** — 이 프로젝트는 AI와 함께 설계·구현한 AI Native 프로젝트이며, CLI는 AI 에이전트가 직접 호출하도록(`--json` 출력, 결정적 exit code, 비파괴 기본값) 설계되었습니다.
