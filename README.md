@@ -1,5 +1,7 @@
 # masterq
 
+**English** · [한국어](README.ko.md)
+
 > **AI Native** — masterq is built AI-native: designed, written and iterated together with AI (Claude), and its CLI is engineered to be driven by AI agents as a first-class user (`--json` output, deterministic exit codes, non-destructive defaults).
 >
 > **AI Native 제작** — 이 프로젝트는 AI와 함께 설계·구현한 AI Native 프로젝트이며, CLI는 AI 에이전트가 직접 호출하도록(`--json` 출력, 결정적 exit code, 비파괴 기본값) 설계되었습니다.
@@ -15,6 +17,22 @@ Cross-platform (macOS · Windows · Linux) music mastering tool with a **CLI** a
 
 ## Install
 
+**Prebuilt binaries** (Linux x86_64 · macOS arm64/x86_64 · Windows x86_64) are attached to each
+[GitHub Release](https://github.com/emotionq-labs/masterq/releases). Download the archive for your platform,
+verify it with the `.sha256` file, and put `masterq` on your `PATH`:
+
+```bash
+# example: macOS Apple Silicon
+gh release download v0.2.0 -R emotionq-labs/masterq -p "*aarch64-apple-darwin.tar.gz*"
+shasum -a 256 -c masterq-v0.2.0-aarch64-apple-darwin.tar.gz.sha256
+tar xzf masterq-v0.2.0-aarch64-apple-darwin.tar.gz
+```
+
+The binaries are not code-signed yet. If macOS blocks a browser-downloaded binary, run
+`xattr -d com.apple.quarantine ./masterq`.
+
+**From source** (requires a Rust toolchain):
+
 ```bash
 cargo install --git https://github.com/emotionq-labs/masterq masterq-cli
 ```
@@ -27,8 +45,17 @@ masterq track song.wav --lufs -14 --tp -1.0
 masterq recommend ./album --goal streaming --save my.yaml   # analyze + suggest (with reasons)
 masterq album ./album --preset my.yaml
 masterq album ./album --preset streaming --gap 2 --concat
+masterq track song.wav --format flac            # lossless FLAC (16/24-bit)
+masterq track song.wav --sample-rate 48000      # resample to 48 kHz before mastering
 masterq preset list
 ```
+
+**Output formats:** `wav` (default), `flac`, and `mp3`. MP3 uses LAME (LGPL-3.0), so it is an opt-in
+build feature and is not in the prebuilt binaries: `cargo install --git https://github.com/emotionq-labs/masterq masterq-cli --features mp3`.
+
+**Sample rate:** by default each track keeps its own rate. `--sample-rate N` (or `sample_rate:` in a preset) converts
+to `N` Hz *before* the DSP chain, so the true-peak limiter guards the final signal. `album --concat` with mixed rates
+automatically converts every track to the highest rate found.
 
 Recommendations are rule-based heuristics (not a trained model); review the printed reasons before applying.
 
@@ -36,7 +63,22 @@ Exit codes: `0` ok · `2` spec not met (LUFS/true-peak/deviation) · other = err
 
 ## Status
 
-CLI and core are implemented. GUI (Tauri) is planned (`crates/masterq-gui`).
+CLI, core and a first desktop GUI (Tauri, `crates/masterq-gui`) are implemented.
+
+## GUI
+
+The desktop app drives the same core as the CLI: drop a file or an album folder (or use the open buttons), review the
+analysis, get a recommendation or pick a preset, tweak the settings, and master with a progress bar. Originals are never
+modified; output goes to `mastered/` next to the input (or a folder you choose, never the input folder itself).
+Waveform view and loudness-matched A/B listening are not implemented yet.
+
+```bash
+cargo run -p masterq-gui --release     # run from source
+```
+
+On Linux you need the WebKitGTK development packages first (see the
+[Tauri prerequisites](https://v2.tauri.app/start/prerequisites/#linux)). Installers (`.dmg` / `.msi` / `.AppImage`)
+are not published yet; the GUI is not part of the prebuilt CLI archives.
 
 ## License
 

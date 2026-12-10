@@ -1,5 +1,7 @@
 # Contributing to masterq
 
+**English** · [한국어](CONTRIBUTING.ko.md)
+
 masterq follows **Git flow** and **Semantic Versioning**.
 
 ## Branches
@@ -37,6 +39,13 @@ SemVer: `MAJOR` for breaking CLI/preset-format changes, `MINOR` for backwards-co
 
 Clear, imperative summaries. Korean or English is fine. Keep unrelated changes in separate commits.
 
+## Documentation language
+
+All documentation is written in **both English and Korean**: `README.md`/`README.ko.md`,
+`CONTRIBUTING.md`/`CONTRIBUTING.ko.md`, `CHANGELOG.md`/`CHANGELOG.ko.md`. GitHub Release notes contain
+the English section followed by the Korean section (the release workflow assembles them from the two
+changelogs). Update both files in the same pull request, and write PR descriptions in both languages.
+
 ## Before you push
 
 ```bash
@@ -44,5 +53,13 @@ cargo fmt --all
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
+
+## Working on the GUI
+
+`crates/masterq-gui` is a Tauri 2 app with a static frontend in `crates/masterq-gui/ui/` (plain HTML/JS/CSS, no Node
+build step). Audio logic belongs in `masterq-core`; `masterq-gui/src/ops.rs` holds GUI-independent operations with unit
+tests, and `lib.rs` only wraps them as Tauri commands. Run it with `cargo run -p masterq-gui`. On Linux install the
+[WebKitGTK prerequisites](https://v2.tauri.app/start/prerequisites/#linux) first. Do not enable the `mp3` feature in the
+GUI crate (LGPL isolation).
 
 By contributing you agree that your contributions are dual licensed under MIT OR Apache-2.0.

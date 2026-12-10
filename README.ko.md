@@ -1,0 +1,83 @@
+# masterq
+
+[English](README.md) · **한국어**
+
+> **AI Native 제작** — 이 프로젝트는 AI(Claude)와 함께 설계·구현·개선한 AI Native 프로젝트이며, CLI는 AI 에이전트가 직접 호출하도록(`--json` 출력, 결정적 exit code, 비파괴 기본값) 설계되었습니다.
+
+Rust로 만든 크로스플랫폼(macOS · Windows · Linux) 음원 마스터링 도구로, **CLI**와 **GUI**를 제공합니다. ffmpeg가 필요 없습니다.
+
+- EBU R128 라우드니스(integrated LUFS / LRA / true peak) 측정
+- 마스터링 체인: 하이패스 → 틸트 EQ → 저역 모노 → 컴프레서 → 라우드니스 매칭 → true-peak 리미터 → 디더
+- **추천**: `masterq recommend`가 음원을 분석(라우드니스, 다이내믹스, 스펙트럼 밸런스, 저역 스테레오 폭, 클리핑, 위상)해 마스터링 값을 근거와 함께 제안합니다
+- 앨범 모드: 트랙 간 라우드니스 매칭, 편차 검사, 갭을 넣은 연속 파일(선택)
+- YAML 프리셋(`streaming`, `loud`, `warm` 내장)
+- 비파괴: 원본은 절대 수정하지 않으며 결과는 `mastered/`에 저장합니다
+
+## 설치
+
+**빌드된 바이너리**(Linux x86_64 · macOS arm64/x86_64 · Windows x86_64)는 각
+[GitHub Release](https://github.com/emotionq-labs/masterq/releases)에 첨부됩니다. 플랫폼에 맞는 압축 파일을 받아
+`.sha256` 파일로 검증한 뒤 `masterq`를 `PATH`에 두세요.
+
+```bash
+# 예: macOS Apple Silicon
+gh release download v0.2.0 -R emotionq-labs/masterq -p "*aarch64-apple-darwin.tar.gz*"
+shasum -a 256 -c masterq-v0.2.0-aarch64-apple-darwin.tar.gz.sha256
+tar xzf masterq-v0.2.0-aarch64-apple-darwin.tar.gz
+```
+
+바이너리는 아직 코드 서명되지 않았습니다. 브라우저로 받은 바이너리를 macOS가 막으면
+`xattr -d com.apple.quarantine ./masterq`를 실행하세요.
+
+**소스에서 설치**(Rust 툴체인 필요):
+
+```bash
+cargo install --git https://github.com/emotionq-labs/masterq masterq-cli
+```
+
+## 사용법
+
+```bash
+masterq analyze ./album --json
+masterq track song.wav --lufs -14 --tp -1.0
+masterq recommend ./album --goal streaming --save my.yaml   # 분석 + 추천(근거 포함)
+masterq album ./album --preset my.yaml
+masterq album ./album --preset streaming --gap 2 --concat
+masterq track song.wav --format flac            # 무손실 FLAC (16/24-bit)
+masterq track song.wav --sample-rate 48000      # 마스터링 전에 48 kHz로 변환
+masterq preset list
+```
+
+**출력 형식:** `wav`(기본), `flac`, `mp3`. MP3는 LAME(LGPL-3.0)을 쓰므로 선택 빌드 기능이며 빌드된 바이너리에는
+포함되지 않습니다: `cargo install --git https://github.com/emotionq-labs/masterq masterq-cli --features mp3`
+
+**샘플레이트:** 기본은 트랙별 원본 레이트를 유지합니다. `--sample-rate N`(또는 프리셋의 `sample_rate:`)을 주면 DSP 체인
+*앞에서* `N` Hz로 변환하므로 true-peak 리미터가 최종 신호를 보호합니다. 레이트가 섞인 앨범을 `--concat`하면
+발견된 가장 높은 레이트로 전 트랙을 자동 변환합니다.
+
+추천은 규칙 기반 휴리스틱이며(학습 모델이 아닙니다), 적용 전에 출력된 근거를 확인하세요.
+
+종료 코드: `0` 정상 · `2` 규격 미충족(LUFS/true-peak/편차) · 그 외 = 오류.
+
+## 현황
+
+CLI, 코어, 그리고 첫 데스크톱 GUI(Tauri, `crates/masterq-gui`)가 구현되어 있습니다.
+
+## GUI
+
+데스크톱 앱은 CLI와 같은 코어를 사용합니다. 파일이나 앨범 폴더를 끌어다 놓거나(또는 열기 버튼 사용) 분석 결과를 확인하고,
+추천을 받거나 프리셋을 골라 설정을 조정한 뒤 진행률을 보며 마스터링합니다. 원본은 수정하지 않으며, 결과는 입력 옆의
+`mastered/`(또는 직접 고른 폴더, 단 입력 폴더 자체는 불가)에 저장됩니다. 파형 보기와 라우드니스 보정 A/B 청취는 아직 없습니다.
+
+```bash
+cargo run -p masterq-gui --release     # 소스에서 실행
+```
+
+Linux에서는 먼저 WebKitGTK 개발 패키지가 필요합니다([Tauri 사전 요구 사항](https://v2.tauri.app/start/prerequisites/#linux) 참고).
+설치 파일(`.dmg` / `.msi` / `.AppImage`)은 아직 배포하지 않으며, GUI는 빌드된 CLI 아카이브에 포함되지 않습니다.
+
+## 라이선스
+
+[Apache License 2.0](LICENSE-APACHE) 또는 [MIT license](LICENSE-MIT) 중 원하는 쪽을 선택해 사용할 수 있습니다.
+
+명시적으로 달리 밝히지 않는 한, 이 프로젝트에 포함하려고 의도적으로 제출한 기여물은 추가 조건 없이 위와 같이 이중 라이선스됩니다.

@@ -1,8 +1,8 @@
 use anyhow::{bail, Context, Result};
 use clap::{Parser, Subcommand};
 use masterq_core::{
-    analyze, audio, master_album, master_track, measure, recommend, recommend_album, AlbumOptions,
-    BitDepth, Goal, Preset,
+    analyze, audio, encode, master_album, master_track, measure, pipeline::to_rate, recommend,
+    recommend_album, AlbumOptions, BitDepth, EncodeOptions, Goal, OutputFormat, Preset,
 };
 use std::path::{Path, PathBuf};
 
@@ -28,6 +28,16 @@ struct Common {
     /// Override true-peak ceiling (dBTP)
     #[arg(long, allow_hyphen_values = true)]
     tp: Option<f64>,
+    /// Output format: wav | flac | mp3 (mp3 needs a build with the `mp3` feature)
+    #[arg(long)]
+    format: Option<String>,
+    /// MP3 bitrate in kbps (96|128|160|192|224|256|320)
+    #[arg(long)]
+    mp3_kbps: Option<u32>,
+    /// Output sample rate in Hz (default: keep each input's rate; `album --concat` with mixed
+    /// rates converts to the highest one)
+    #[arg(long)]
+    sample_rate: Option<u32>,
     /// Emit machine-readable JSON on stdout
     #[arg(long)]
     json: bool,
@@ -116,6 +126,15 @@ fn load_preset(c: &Common) -> Result<Preset> {
     if let Some(t) = c.tp {
         p.true_peak_dbtp = t;
     }
+    if let Some(f) = &c.format {
+        p.output_format = f.to_ascii_lowercase();
+    }
+    if let Some(k) = c.mp3_kbps {
+        p.mp3_kbps = k;
+    }
+    if let Some(r) = c.sample_rate {
+        p.sample_rate = r;
+    }
     p.validate()?;
     Ok(p)
 }
@@ -130,6 +149,7 @@ fn main() -> Result<()> {
             c,
         } => {
             let p = load_preset(&c)?;
+            let fmt = OutputFormat::parse(&p.output_format).unwrap_or(OutputFormat::Wav);
             let out = output.unwrap_or_else(|| {
                 let dir = if overwrite {
                     input.parent().unwrap_or(Path::new(".")).to_path_buf()
@@ -137,8 +157,9 @@ fn main() -> Result<()> {
                     input.parent().unwrap_or(Path::new(".")).join("mastered")
                 };
                 dir.join(format!(
-                    "{}.wav",
-                    input.file_stem().unwrap().to_string_lossy()
+                    "{}.{}",
+                    input.file_stem().unwrap().to_string_lossy(),
+                    fmt.ext()
                 ))
             });
             if out.exists() && !overwrite {
@@ -147,9 +168,20 @@ fn main() -> Result<()> {
             if out == input {
                 bail!("output equals input; choose another path");
             }
-            let a = audio::read(&input)?;
-            let (m, rep) = master_track(&a, &p, &input.file_name().unwrap().to_string_lossy())?;
-            audio::write_wav(&out, &m, BitDepth::parse(&p.bit_depth).unwrap(), p.dither)?;
+            let target = (p.sample_rate != 0).then_some(p.sample_rate);
+            let (a, from) = to_rate(audio::read(&input)?, target)?;
+            let (m, mut rep) = master_track(&a, &p, &input.file_name().unwrap().to_string_lossy())?;
+            rep.resampled_from_hz = from;
+            encode::write(
+                &out,
+                &m,
+                &EncodeOptions {
+                    format: fmt,
+                    depth: BitDepth::parse(&p.bit_depth).unwrap(),
+                    dither: p.dither,
+                    mp3_kbps: p.mp3_kbps,
+                },
+            )?;
             if c.json {
                 println!(
                     "{}",
@@ -204,6 +236,9 @@ fn main() -> Result<()> {
                     )?
                 );
             } else {
+                if let Some(r) = rep.sample_rate_hz {
+                    println!("sample rate: {r} Hz");
+                }
                 for t in &rep.tracks {
                     println!(
                         "{:<40} {:>6.1} -> {:>6.1} LUFS  TP {:>6.2}  [{}]",

@@ -62,8 +62,9 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           version="${GITHUB_REF_NAME#v}"
-          awk -v v="$version" '$0 ~ "^## \\[" v "\\]" {f=1; next} /^## \[/ {f=0} f' CHANGELOG.md > notes.md
-          [ -s notes.md ] || echo "Release ${GITHUB_REF_NAME}" > notes.md
+          extract() { awk -v v="$version" '$0 ~ "^## \\[" v "\\]" {f=1; next} /^## \[/ {f=0} f' "$1"; }
+          { echo "## English"; echo; extract CHANGELOG.md; echo; echo "---"; echo; echo "## 한국어"; echo; extract CHANGELOG.ko.md; } > notes.md
+          [ -n "$(extract CHANGELOG.md)" ] && [ -n "$(extract CHANGELOG.ko.md)" ] || { echo "Missing changelog entry for $version in CHANGELOG.md or CHANGELOG.ko.md" >&2; exit 1; }
           pre=""
           case "$version" in *-*) pre="--prerelease" ;; esac
           gh release create "$GITHUB_REF_NAME" dist/* --title "masterq ${GITHUB_REF_NAME}" --notes-file notes.md $pre

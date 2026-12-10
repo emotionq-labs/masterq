@@ -1,9 +1,43 @@
 # Changelog
 
+**English** · [한국어](CHANGELOG.ko.md)
+
 All notable changes to this project are documented here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
 ## [Unreleased]
+
+## [0.2.0] - 2026-12-11
+
+### Added
+- FLAC output (`--format flac`, 16/24-bit, lossless; pure Rust `flac-codec`, MIT/Apache-2.0).
+- Optional MP3 output (`--format mp3 --mp3-kbps N`) behind the `mp3` cargo feature. It links LAME
+  (LGPL-3.0), so it is **off by default** and not part of the prebuilt release binaries.
+  Build with `cargo install --git https://github.com/emotionq-labs/masterq masterq-cli --features mp3`.
+- Preset fields `output_format` and `mp3_kbps`; album mode writes the chosen format.
+- Sample-rate conversion (`--sample-rate N` / preset `sample_rate`, pure Rust FFT resampler `rubato`, MIT/Apache-2.0).
+  Conversion runs before the DSP chain so the true-peak limiter protects the final signal.
+- `album --concat` no longer rejects tracks with different sample rates: all tracks are converted to the highest
+  rate found. Reports gain `sample_rate_hz` (album) and `resampled_from_hz` (track).
+- Desktop GUI (`crates/masterq-gui`, Tauri 2): drag & drop or open a file/album folder, analysis table, recommendation
+  with reasons, preset selection and editing, mastering with progress, result table and JSON report copy. Same core as
+  the CLI; non-destructive (output folder can never be the input folder; single-track output never replaces a file).
+  Static frontend (no Node build step); the `mp3` feature is not enabled in the GUI. Waveform and A/B listening, installers
+  and release bundling are not included yet.
+
+### Changed
+- CI installs the WebKitGTK development packages on Linux so the GUI crate builds in the workspace checks.
+- CI runs on pushes to `main`/`develop` and on pull requests only, and cancels superseded runs
+  (avoids duplicate runs and macOS runner queue pressure).
+
+### Docs
+- README: install from prebuilt release binaries with checksum verification.
+- All documentation is now bilingual (English + Korean): `README.ko.md`, `CONTRIBUTING.ko.md`, `CHANGELOG.ko.md`;
+  release notes carry both languages. Added project `CLAUDE.md` with this rule.
+
+### Known limitations
+- The GUI has no waveform view or loudness-matched A/B listening yet, and it is not packaged: release assets contain
+  the CLI only (no `.dmg` / `.msi` / `.AppImage` installers). Run it from source with `cargo run -p masterq-gui`.
 
 ## [0.1.0] - 2026-12-10
 
