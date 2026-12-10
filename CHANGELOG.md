@@ -7,6 +7,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-11
+
 ### Added
 - FLAC output (`--format flac`, 16/24-bit, lossless; pure Rust `flac-codec`, MIT/Apache-2.0).
 - Optional MP3 output (`--format mp3 --mp3-kbps N`) behind the `mp3` cargo feature. It links LAME
@@ -32,6 +34,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 - README: install from prebuilt release binaries with checksum verification.
 - All documentation is now bilingual (English + Korean): `README.ko.md`, `CONTRIBUTING.ko.md`, `CHANGELOG.ko.md`;
   release notes carry both languages. Added project `CLAUDE.md` with this rule.
+
+### Known limitations
+- The GUI has no waveform view or loudness-matched A/B listening yet, and it is not packaged: release assets contain
+  the CLI only (no `.dmg` / `.msi` / `.AppImage` installers). Run it from source with `cargo run -p masterq-gui`.
 
 ## [0.1.0] - 2026-12-10
 
