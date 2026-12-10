@@ -13,6 +13,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
   (LGPL-3.0), so it is **off by default** and not part of the prebuilt release binaries.
   Build with `cargo install --git https://github.com/emotionq-labs/masterq masterq-cli --features mp3`.
 - Preset fields `output_format` and `mp3_kbps`; album mode writes the chosen format.
+- Sample-rate conversion (`--sample-rate N` / preset `sample_rate`, pure Rust FFT resampler `rubato`, MIT/Apache-2.0).
+  Conversion runs before the DSP chain so the true-peak limiter protects the final signal.
+- `album --concat` no longer rejects tracks with different sample rates: all tracks are converted to the highest
+  rate found. Reports gain `sample_rate_hz` (album) and `resampled_from_hz` (track).
 
 ### Changed
 - CI runs on pushes to `main`/`develop` and on pull requests only, and cancels superseded runs

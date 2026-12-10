@@ -44,11 +44,16 @@ masterq recommend ./album --goal streaming --save my.yaml   # 분석 + 추천(�
 masterq album ./album --preset my.yaml
 masterq album ./album --preset streaming --gap 2 --concat
 masterq track song.wav --format flac            # 무손실 FLAC (16/24-bit)
+masterq track song.wav --sample-rate 48000      # 마스터링 전에 48 kHz로 변환
 masterq preset list
 ```
 
 **출력 형식:** `wav`(기본), `flac`, `mp3`. MP3는 LAME(LGPL-3.0)을 쓰므로 선택 빌드 기능이며 빌드된 바이너리에는
 포함되지 않습니다: `cargo install --git https://github.com/emotionq-labs/masterq masterq-cli --features mp3`
+
+**샘플레이트:** 기본은 트랙별 원본 레이트를 유지합니다. `--sample-rate N`(또는 프리셋의 `sample_rate:`)을 주면 DSP 체인
+*앞에서* `N` Hz로 변환하므로 true-peak 리미터가 최종 신호를 보호합니다. 레이트가 섞인 앨범을 `--concat`하면
+발견된 가장 높은 레이트로 전 트랙을 자동 변환합니다.
 
 추천은 규칙 기반 휴리스틱이며(학습 모델이 아닙니다), 적용 전에 출력된 근거를 확인하세요.
 

@@ -13,6 +13,10 @@
   **기본값은 꺼짐**이며 빌드된 릴리스 바이너리에는 포함되지 않습니다.
   `cargo install --git https://github.com/emotionq-labs/masterq masterq-cli --features mp3`로 빌드합니다.
 - 프리셋 필드 `output_format`, `mp3_kbps` 추가. 앨범 모드도 선택한 형식으로 저장합니다.
+- 샘플레이트 변환(`--sample-rate N` / 프리셋 `sample_rate`, 순수 Rust FFT 리샘플러 `rubato`, MIT/Apache-2.0).
+  DSP 체인 앞에서 변환하므로 true-peak 리미터가 최종 신호를 보호합니다.
+- `album --concat`이 샘플레이트가 다른 트랙을 더 이상 거부하지 않고, 발견된 가장 높은 레이트로 전 트랙을 변환합니다.
+  리포트에 `sample_rate_hz`(앨범)와 `resampled_from_hz`(트랙) 필드가 추가됩니다.
 
 ### 변경
 - CI는 `main`/`develop` push와 pull request에서만 실행되고, 이전 실행은 취소됩니다

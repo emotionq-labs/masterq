@@ -37,6 +37,9 @@ pub struct Preset {
     pub output_format: String,
     /// MP3 constant bitrate in kbps.
     pub mp3_kbps: u32,
+    /// Output sample rate in Hz. 0 keeps each input's own rate (album `--concat` with
+    /// mixed rates then converts everything to the highest rate found).
+    pub sample_rate: u32,
 }
 
 impl Default for Preset {
@@ -62,6 +65,7 @@ impl Default for Preset {
             dither: true,
             output_format: "wav".into(),
             mp3_kbps: 320,
+            sample_rate: 0,
         }
     }
 }
@@ -94,6 +98,9 @@ impl Preset {
         }
         if crate::encode::OutputFormat::parse(&self.output_format).is_none() {
             return bad("output_format must be wav, flac or mp3");
+        }
+        if self.sample_rate != 0 && !(8_000..=384_000).contains(&self.sample_rate) {
+            return bad("sample_rate must be 0 (keep) or within 8000..384000");
         }
         Ok(())
     }
