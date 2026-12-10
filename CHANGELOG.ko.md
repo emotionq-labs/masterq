@@ -7,6 +7,8 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-11
+
 ### 추가
 - FLAC 출력(`--format flac`, 16/24-bit 무손실, 순수 Rust `flac-codec`, MIT/Apache-2.0).
 - `mp3` cargo feature 뒤의 선택형 MP3 출력(`--format mp3 --mp3-kbps N`). LAME(LGPL-3.0)을 링크하므로
@@ -31,6 +33,10 @@
 - README: 빌드된 릴리스 바이너리 설치와 체크섬 검증 안내.
 - 모든 문서를 영어 + 한국어로 작성: `README.ko.md`, `CONTRIBUTING.ko.md`, `CHANGELOG.ko.md`.
   릴리스 노트에도 두 언어를 함께 싣습니다. 이 규칙을 담은 프로젝트 `CLAUDE.md`를 추가했습니다.
+
+### 알려진 제한 사항
+- GUI에는 아직 파형 보기와 라우드니스 보정 A/B 청취가 없고, 패키징되지 않습니다. 릴리스 자산에는 CLI만 들어 있습니다
+  (`.dmg` / `.msi` / `.AppImage` 설치 파일 없음). 소스에서 `cargo run -p masterq-gui`로 실행하세요.
 
 ## [0.1.0] - 2026-12-10
 

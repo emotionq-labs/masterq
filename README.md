@@ -23,9 +23,9 @@ verify it with the `.sha256` file, and put `masterq` on your `PATH`:
 
 ```bash
 # example: macOS Apple Silicon
-gh release download v0.1.0 -R emotionq-labs/masterq -p "*aarch64-apple-darwin.tar.gz*"
-shasum -a 256 -c masterq-v0.1.0-aarch64-apple-darwin.tar.gz.sha256
-tar xzf masterq-v0.1.0-aarch64-apple-darwin.tar.gz
+gh release download v0.2.0 -R emotionq-labs/masterq -p "*aarch64-apple-darwin.tar.gz*"
+shasum -a 256 -c masterq-v0.2.0-aarch64-apple-darwin.tar.gz.sha256
+tar xzf masterq-v0.2.0-aarch64-apple-darwin.tar.gz
 ```
 
 The binaries are not code-signed yet. If macOS blocks a browser-downloaded binary, run
