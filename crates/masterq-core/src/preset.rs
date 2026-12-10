@@ -33,6 +33,10 @@ pub struct Preset {
     /// Output bit depth: "16", "24" or "32f".
     pub bit_depth: String,
     pub dither: bool,
+    /// Output container: "wav", "flac" or "mp3" (mp3 needs a build with the `mp3` feature).
+    pub output_format: String,
+    /// MP3 constant bitrate in kbps.
+    pub mp3_kbps: u32,
 }
 
 impl Default for Preset {
@@ -56,6 +60,8 @@ impl Default for Preset {
             fade_out_secs: 0.0,
             bit_depth: "24".into(),
             dither: true,
+            output_format: "wav".into(),
+            mp3_kbps: 320,
         }
     }
 }
@@ -85,6 +91,9 @@ impl Preset {
         }
         if crate::audio::BitDepth::parse(&self.bit_depth).is_none() {
             return bad("bit_depth must be 16, 24 or 32f");
+        }
+        if crate::encode::OutputFormat::parse(&self.output_format).is_none() {
+            return bad("output_format must be wav, flac or mp3");
         }
         Ok(())
     }

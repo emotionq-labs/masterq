@@ -43,8 +43,12 @@ masterq track song.wav --lufs -14 --tp -1.0
 masterq recommend ./album --goal streaming --save my.yaml   # analyze + suggest (with reasons)
 masterq album ./album --preset my.yaml
 masterq album ./album --preset streaming --gap 2 --concat
+masterq track song.wav --format flac            # lossless FLAC (16/24-bit)
 masterq preset list
 ```
+
+**Output formats:** `wav` (default), `flac`, and `mp3`. MP3 uses LAME (LGPL-3.0), so it is an opt-in
+build feature and is not in the prebuilt binaries: `cargo install --git https://github.com/emotionq-labs/masterq masterq-cli --features mp3`.
 
 Recommendations are rule-based heuristics (not a trained model); review the printed reasons before applying.
 

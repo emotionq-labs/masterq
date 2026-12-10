@@ -5,6 +5,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ## [Unreleased]
 
+### Added
+- FLAC output (`--format flac`, 16/24-bit, lossless; pure Rust `flac-codec`, MIT/Apache-2.0).
+- Optional MP3 output (`--format mp3 --mp3-kbps N`) behind the `mp3` cargo feature. It links LAME
+  (LGPL-3.0), so it is **off by default** and not part of the prebuilt release binaries.
+  Build with `cargo install --git https://github.com/emotionq-labs/masterq masterq-cli --features mp3`.
+- Preset fields `output_format` and `mp3_kbps`; album mode writes the chosen format.
+
 ### Changed
 - CI runs on pushes to `main`/`develop` and on pull requests only, and cancels superseded runs
   (avoids duplicate runs and macOS runner queue pressure).

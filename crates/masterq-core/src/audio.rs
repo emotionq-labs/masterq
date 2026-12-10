@@ -172,6 +172,31 @@ impl BitDepth {
     }
 }
 
+/// Quantize to interleaved integer samples (16 or 24-bit range) with optional TPDF dither.
+pub fn quantize(audio: &Audio, depth: BitDepth, dither: bool) -> Vec<i32> {
+    let max = if depth == BitDepth::B16 {
+        32767.0
+    } else {
+        8_388_607.0
+    };
+    let mut rng: u32 = 0x1234_5678;
+    let mut rnd = move || {
+        rng ^= rng << 13;
+        rng ^= rng >> 17;
+        rng ^= rng << 5;
+        (rng as f32 / u32::MAX as f32) - 0.5
+    };
+    let n = audio.frames();
+    let mut out = Vec::with_capacity(n * audio.channels.len());
+    for i in 0..n {
+        for ch in &audio.channels {
+            let d = if dither { (rnd() + rnd()) / max } else { 0.0 };
+            out.push(((ch[i] + d).clamp(-1.0, 1.0) * max).round() as i32);
+        }
+    }
+    out
+}
+
 /// Write WAV. 16/24-bit use TPDF dither (deterministic seed) when `dither` is true.
 pub fn write_wav(path: &Path, audio: &Audio, depth: BitDepth, dither: bool) -> Result<()> {
     if let Some(p) = path.parent() {
@@ -189,32 +214,15 @@ pub fn write_wav(path: &Path, audio: &Audio, depth: BitDepth, dither: bool) -> R
         sample_format: fmt,
     };
     let mut w = hound::WavWriter::create(path, spec).map_err(|e| Error::Encode(e.to_string()))?;
-    let mut rng: u32 = 0x1234_5678;
-    let mut rnd = move || {
-        rng ^= rng << 13;
-        rng ^= rng >> 17;
-        rng ^= rng << 5;
-        (rng as f32 / u32::MAX as f32) - 0.5
-    };
-    let n = audio.frames();
-    for i in 0..n {
-        for ch in &audio.channels {
-            let s = ch[i];
-            let r = match depth {
-                BitDepth::F32 => w.write_sample(s),
-                BitDepth::B16 | BitDepth::B24 => {
-                    let max = if depth == BitDepth::B16 {
-                        32767.0
-                    } else {
-                        8_388_607.0
-                    };
-                    let d = if dither { (rnd() + rnd()) / max } else { 0.0 };
-                    let v = ((s + d).clamp(-1.0, 1.0) * max).round() as i32;
-                    w.write_sample(v)
-                }
-            };
-            r.map_err(|e| Error::Encode(e.to_string()))?;
+    let enc = |e: hound::Error| Error::Encode(e.to_string());
+    if depth == BitDepth::F32 {
+        for s in audio.interleaved() {
+            w.write_sample(s).map_err(enc)?;
+        }
+    } else {
+        for v in quantize(audio, depth, dither) {
+            w.write_sample(v).map_err(enc)?;
         }
     }
-    w.finalize().map_err(|e| Error::Encode(e.to_string()))
+    w.finalize().map_err(enc)
 }

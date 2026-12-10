@@ -1,6 +1,7 @@
 //! Track and album mastering pipelines.
 use crate::audio::{self, Audio, BitDepth};
 use crate::dsp;
+use crate::encode::{self, EncodeOptions, OutputFormat};
 use crate::error::{Error, Result};
 use crate::measure::{measure, Loudness};
 use crate::preset::Preset;
@@ -169,7 +170,13 @@ pub fn master_album(
             input_dir.display()
         )));
     }
-    let depth = BitDepth::parse(&p.bit_depth).unwrap_or(BitDepth::B24);
+    let fmt = OutputFormat::parse(&p.output_format).unwrap_or(OutputFormat::Wav);
+    let enc_opts = EncodeOptions {
+        format: fmt,
+        depth: BitDepth::parse(&p.bit_depth).unwrap_or(BitDepth::B24),
+        dither: p.dither,
+        mp3_kbps: p.mp3_kbps,
+    };
     let mut reports = Vec::new();
     let mut concat: Option<Audio> = None;
     for (i, f) in files.iter().enumerate() {
@@ -179,7 +186,11 @@ pub fn master_album(
         let (out, rep) = master_track(&a, p, &name)?;
         if !opts.dry_run {
             let stem = f.file_stem().unwrap().to_string_lossy();
-            audio::write_wav(&out_dir.join(format!("{stem}.wav")), &out, depth, p.dither)?;
+            encode::write(
+                &out_dir.join(format!("{stem}.{}", fmt.ext())),
+                &out,
+                &enc_opts,
+            )?;
         }
         if opts.concat {
             match concat.as_mut() {
@@ -205,8 +216,8 @@ pub fn master_album(
         - lufs.iter().cloned().fold(f64::MAX, f64::min);
     let mut concat_file = None;
     if let (Some(c), false) = (concat, opts.dry_run) {
-        let path = out_dir.join("00_album_continuous.wav");
-        audio::write_wav(&path, &c, depth, p.dither)?;
+        let path = out_dir.join(format!("00_album_continuous.{}", fmt.ext()));
+        encode::write(&path, &c, &enc_opts)?;
         concat_file = Some(path.to_string_lossy().to_string());
     }
     let pass = reports.iter().all(|r| r.pass) && max_dev <= p.match_tolerance_lu;

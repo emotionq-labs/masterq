@@ -1,0 +1,155 @@
+//! Output encoders: WAV (hound), FLAC (flac-codec, MIT/Apache-2.0) and optional MP3 (LAME, LGPL-3.0).
+use crate::audio::{self, Audio, BitDepth};
+use crate::error::{Error, Result};
+use std::path::Path;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OutputFormat {
+    Wav,
+    Flac,
+    Mp3,
+}
+
+impl OutputFormat {
+    pub fn parse(s: &str) -> Option<Self> {
+        match s.to_ascii_lowercase().as_str() {
+            "wav" => Some(Self::Wav),
+            "flac" => Some(Self::Flac),
+            "mp3" => Some(Self::Mp3),
+            _ => None,
+        }
+    }
+    pub fn ext(self) -> &'static str {
+        match self {
+            Self::Wav => "wav",
+            Self::Flac => "flac",
+            Self::Mp3 => "mp3",
+        }
+    }
+}
+
+/// Whether this build can write MP3 (compiled with the `mp3` feature).
+pub const MP3_AVAILABLE: bool = cfg!(feature = "mp3");
+
+pub struct EncodeOptions {
+    pub format: OutputFormat,
+    pub depth: BitDepth,
+    pub dither: bool,
+    pub mp3_kbps: u32,
+}
+
+pub fn write(path: &Path, audio: &Audio, o: &EncodeOptions) -> Result<()> {
+    match o.format {
+        OutputFormat::Wav => audio::write_wav(path, audio, o.depth, o.dither),
+        OutputFormat::Flac => write_flac(path, audio, o),
+        OutputFormat::Mp3 => write_mp3(path, audio, o.mp3_kbps),
+    }
+}
+
+fn write_flac(path: &Path, audio: &Audio, o: &EncodeOptions) -> Result<()> {
+    use flac_codec::encode::{FlacChannelWriter, Options};
+    let depth = match o.depth {
+        BitDepth::B16 => BitDepth::B16,
+        // FLAC is integer PCM: 32-bit float requests fall back to 24-bit.
+        _ => BitDepth::B24,
+    };
+    let bits = if depth == BitDepth::B16 { 16 } else { 24 };
+    let nch = audio.channels.len();
+    let inter = audio::quantize(audio, depth, o.dither);
+    // de-interleave into per-channel i32 planes
+    let mut planes: Vec<Vec<i32>> = vec![Vec::with_capacity(audio.frames()); nch];
+    for (i, v) in inter.into_iter().enumerate() {
+        planes[i % nch].push(v);
+    }
+    if let Some(p) = path.parent() {
+        std::fs::create_dir_all(p)?;
+    }
+    let err = |e: flac_codec::Error| Error::Encode(format!("flac: {e}"));
+    let mut w = FlacChannelWriter::create(
+        path,
+        Options::default().overwrite().no_seektable(),
+        audio.sample_rate,
+        bits,
+        nch as u8,
+        None,
+    )
+    .map_err(err)?;
+    let n = audio.frames();
+    let step = 1 << 16;
+    let mut off = 0;
+    while off < n {
+        let end = (off + step).min(n);
+        let chunk: Vec<&[i32]> = planes.iter().map(|p| &p[off..end]).collect();
+        w.write(chunk).map_err(err)?;
+        off = end;
+    }
+    w.finalize().map_err(err)
+}
+
+#[cfg(not(feature = "mp3"))]
+fn write_mp3(_path: &Path, _audio: &Audio, _kbps: u32) -> Result<()> {
+    Err(Error::Encode(
+        "this build has no MP3 support; rebuild with `--features mp3` (links LAME, LGPL-3.0) or use --format flac|wav".into(),
+    ))
+}
+
+#[cfg(feature = "mp3")]
+fn write_mp3(path: &Path, audio: &Audio, kbps: u32) -> Result<()> {
+    use mp3lame_encoder::{Bitrate, Builder, DualPcm, FlushNoGap, MonoPcm};
+    let err = |m: &str, e: String| Error::Encode(format!("mp3 {m}: {e}"));
+    let nch = audio.channels.len();
+    if nch > 2 {
+        return Err(Error::Encode("MP3 supports mono or stereo only".into()));
+    }
+    let br = match kbps {
+        96 => Bitrate::Kbps96,
+        128 => Bitrate::Kbps128,
+        160 => Bitrate::Kbps160,
+        192 => Bitrate::Kbps192,
+        224 => Bitrate::Kbps224,
+        256 => Bitrate::Kbps256,
+        320 => Bitrate::Kbps320,
+        other => {
+            return Err(Error::Encode(format!(
+                "unsupported mp3 bitrate {other}; use 96|128|160|192|224|256|320"
+            )))
+        }
+    };
+    let mut b =
+        Builder::new().ok_or_else(|| Error::Encode("mp3: cannot create LAME encoder".into()))?;
+    b.set_num_channels(nch as u8)
+        .map_err(|e| err("channels", format!("{e:?}")))?;
+    b.set_sample_rate(audio.sample_rate)
+        .map_err(|e| err("sample rate", format!("{e:?}")))?;
+    b.set_brate(br)
+        .map_err(|e| err("bitrate", format!("{e:?}")))?;
+    b.set_quality(mp3lame_encoder::Quality::Best)
+        .map_err(|e| err("quality", format!("{e:?}")))?;
+    let mut enc = b.build().map_err(|e| err("build", format!("{e:?}")))?;
+    // Hard-clip protection: MP3 decoders can overshoot, so inputs are clamped to full scale.
+    let clamp = |v: &[f32]| v.iter().map(|s| s.clamp(-1.0, 1.0)).collect::<Vec<f32>>();
+    let mut out: Vec<u8> =
+        Vec::with_capacity(mp3lame_encoder::max_required_buffer_size(audio.frames()));
+    if nch == 1 {
+        let m = clamp(&audio.channels[0]);
+        enc.encode_to_vec(MonoPcm(&m), &mut out)
+            .map_err(|e| err("encode", format!("{e:?}")))?;
+    } else {
+        let (l, r) = (clamp(&audio.channels[0]), clamp(&audio.channels[1]));
+        enc.encode_to_vec(
+            DualPcm {
+                left: &l,
+                right: &r,
+            },
+            &mut out,
+        )
+        .map_err(|e| err("encode", format!("{e:?}")))?;
+    }
+    enc.flush_to_vec::<FlushNoGap>(&mut out)
+        .map_err(|e| err("flush", format!("{e:?}")))?;
+    if let Some(p) = path.parent() {
+        std::fs::create_dir_all(p)?;
+    }
+    std::fs::write(path, out)?;
+    Ok(())
+}
