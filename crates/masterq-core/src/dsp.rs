@@ -287,7 +287,7 @@ pub fn limit(
         }
         min_g[j] = need[*dq.front().unwrap()];
     }
-    // Smooth: instant attack across lookahead via moving average, release by exponential.
+    // Instant attack here (averaged into a ramp below), exponential release.
     let rel = (-1.0 / (release_ms.max(1.0) * 0.001 * fs)).exp();
     let mut smooth = vec![1.0f64; n];
     let mut g = 1.0f64;
@@ -300,7 +300,9 @@ pub fn limit(
         };
         smooth[j] = g.min(1.0);
     }
-    // Averaging window to remove attack discontinuities, then re-clamp with min_g.
+    // Averaging the last `la` values turns each attack into a ramp. `min_g` already
+    // looks `la` samples ahead, so the ramp is complete when the peak arrives
+    // (avg[j] <= need[j]) and the audio does not have to be delayed.
     let mut acc = 0.0f64;
     let mut avg = vec![1.0f64; n];
     for j in 0..n {
@@ -311,14 +313,9 @@ pub fn limit(
         let cnt = (j + 1).min(la) as f64;
         avg[j] = acc / cnt;
     }
-    // Delay audio by la/2 to align gain smoothing; apply gain = min(avg, min_g-aligned).
-    let d = la / 2;
     for c in channels.iter_mut() {
-        let orig = c.clone();
-        for j in 0..n {
-            let src = j.saturating_sub(d);
-            let gain = avg[j].min(min_g[src.min(n - 1)]).min(1.0);
-            c[j] = (orig[src] as f64 * gain) as f32;
+        for (x, g) in c.iter_mut().zip(&avg) {
+            *x = (*x as f64 * g.min(1.0)) as f32;
         }
     }
 }
@@ -360,5 +357,30 @@ mod tests {
         assert!((true_peak + 1.0).abs() < 0.05, "{after:?}");
         // ... and with the meter, which reads about 0.1 dB high at fs/4.
         assert!(after.true_peak_dbtp <= -0.85, "{after:?}");
+    }
+
+    #[test]
+    fn limiter_leaves_quiet_audio_untouched() {
+        let ramp: Vec<f32> = (0..4800).map(|i| i as f32 / 48000.0).collect();
+        let mut channels = vec![ramp.clone(), ramp.clone()];
+        limit(&mut channels, 48000.0, -1.0, 5.0, 80.0);
+        assert_eq!(channels, vec![ramp.clone(), ramp]);
+    }
+
+    #[test]
+    fn limiter_does_not_shift_audio() {
+        // One over-the-ceiling click in the middle and a marker on the last sample.
+        let mut s = vec![0.0f32; 4800];
+        s[2400] = 1.0;
+        s[4799] = 0.25;
+        let mut channels = vec![s];
+        limit(&mut channels, 48000.0, -6.0, 5.0, 80.0);
+        let out = &channels[0];
+        let peak = (0..out.len())
+            .max_by(|&a, &b| out[a].abs().total_cmp(&out[b].abs()))
+            .unwrap();
+        assert_eq!(peak, 2400);
+        assert!(out[2400] <= 10f32.powf(-6.0 / 20.0) + 1e-6);
+        assert!(out[4799] > 0.0, "last sample was dropped");
     }
 }

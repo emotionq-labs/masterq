@@ -18,6 +18,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
   interpolation could never exceed the neighbouring samples, so true peaks slipped through, the pipeline turned
   the whole track down to compensate, and loud targets were missed (e.g. `loud` landing at -10.6 LUFS and
   failing). Output of the same input and preset differs slightly from 0.2.0.
+- The limiter no longer delays the audio by half its lookahead (2.5 ms by default). Output was late, the first
+  sample was repeated and the end of the track was cut off; mastered files now line up sample for sample with
+  the input. Gain reduction now ramps down smoothly over the lookahead instead of ending in a step.
 
 ## [0.2.0] - 2026-12-11
 
