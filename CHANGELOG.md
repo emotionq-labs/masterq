@@ -7,6 +7,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ## [Unreleased]
 
+### Changed
+- Release workflow: both macOS targets are built in a single job, so a release needs one hosted macOS runner
+  instead of two (lowers the chance of a release stalling on GitHub's macOS runner capacity; it cannot remove it).
+- CI and release workflows use Node.js 24 based actions (`actions/checkout@v5`, `upload-artifact@v6`,
+  `download-artifact@v7`).
+
 ## [0.2.0] - 2026-12-11
 
 ### Added
