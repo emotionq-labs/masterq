@@ -7,6 +7,23 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-12
+
+### Changed
+- Release workflow: both macOS targets are built in a single job, so a release needs one hosted macOS runner
+  instead of two (lowers the chance of a release stalling on GitHub's macOS runner capacity; it cannot remove it).
+- CI and release workflows use Node.js 24 based actions (`actions/checkout@v5`, `upload-artifact@v6`,
+  `download-artifact@v7`).
+
+### Fixed
+- The limiter now detects inter-sample (true) peaks with a 4x windowed-sinc interpolator. Its linear
+  interpolation could never exceed the neighbouring samples, so true peaks slipped through, the pipeline turned
+  the whole track down to compensate, and loud targets were missed (e.g. `loud` landing at -10.6 LUFS and
+  failing). Output of the same input and preset differs slightly from 0.2.0.
+- The limiter no longer delays the audio by half its lookahead (2.5 ms by default). Output was late, the first
+  sample was repeated and the end of the track was cut off; mastered files now line up sample for sample with
+  the input. Gain reduction now ramps down smoothly over the lookahead instead of ending in a step.
+
 ## [0.2.0] - 2026-12-11
 
 ### Added
