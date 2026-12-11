@@ -194,9 +194,60 @@ pub fn compress(
     }
 }
 
-/// Lookahead peak limiter. Detection uses 4x linear-interpolated inter-sample
-/// peak estimates, so the true-peak overshoot is small; the pipeline verifies
-/// the final true peak with a proper meter and trims if needed.
+/// Half-width in samples of the true-peak interpolation kernels.
+const TP_HALF: usize = 12;
+
+/// Fractional-delay kernels at 1/4, 1/2 and 3/4 of a sample for 4x true-peak
+/// detection: Hann-windowed sinc, normalized to unity gain at DC.
+fn true_peak_kernels() -> [[f64; 2 * TP_HALF]; 3] {
+    let mut kernels = [[0.0; 2 * TP_HALF]; 3];
+    for (phase, kernel) in kernels.iter_mut().enumerate() {
+        let t = (phase + 1) as f64 / 4.0;
+        for (m, w) in kernel.iter_mut().enumerate() {
+            // Distance from the interpolated point to tap `m`; never zero.
+            let x = m as f64 - (TP_HALF - 1) as f64 - t;
+            let sinc = (PI * x).sin() / (PI * x);
+            let window = 0.5 + 0.5 * (PI * x / TP_HALF as f64).cos();
+            *w = sinc * window;
+        }
+        let sum: f64 = kernel.iter().sum();
+        kernel.iter_mut().for_each(|w| *w /= sum);
+    }
+    kernels
+}
+
+/// Peak magnitude at each sample across all channels, including the band-limited
+/// waveform between samples. Both ends of an interval receive its inter-sample peak.
+fn true_peak_envelope(channels: &[Vec<f32>]) -> Vec<f64> {
+    let n = channels[0].len();
+    let kernels = true_peak_kernels();
+    let mut peak = vec![0.0f64; n];
+    for c in channels {
+        // Zero-padded copy so that `padded[i..i + 2 * TP_HALF]` covers samples
+        // `i - TP_HALF + 1 ..= i + TP_HALF`.
+        let mut padded = vec![0.0f64; n + 2 * TP_HALF - 1];
+        for (d, &s) in padded[TP_HALF - 1..].iter_mut().zip(c) {
+            *d = s as f64;
+        }
+        for i in 0..n {
+            let window = &padded[i..i + 2 * TP_HALF];
+            let mut between = 0.0f64;
+            for kernel in &kernels {
+                let y: f64 = kernel.iter().zip(window).map(|(w, s)| w * s).sum();
+                between = between.max(y.abs());
+            }
+            peak[i] = peak[i].max(between).max((c[i] as f64).abs());
+            if i + 1 < n {
+                peak[i + 1] = peak[i + 1].max(between);
+            }
+        }
+    }
+    peak
+}
+
+/// Lookahead true-peak limiter. Detection reconstructs the waveform at 4x with a
+/// windowed-sinc interpolator; the pipeline verifies the final true peak with a
+/// proper meter and trims if needed.
 pub fn limit(
     channels: &mut [Vec<f32>],
     fs: f64,
@@ -211,24 +262,10 @@ pub fn limit(
     let ceil = 10f64.powf(ceiling_db / 20.0);
     let la = ((lookahead_ms * 0.001 * fs) as usize).max(1);
     // Required gain per sample.
-    let mut need = vec![1.0f64; n];
-    for i in 0..n {
-        let mut p = 0.0f64;
-        for c in channels.iter() {
-            let a = c[i] as f64;
-            p = p.max(a.abs());
-            if i + 1 < n {
-                let b = c[i + 1] as f64;
-                for k in 1..4 {
-                    let t = k as f64 / 4.0;
-                    p = p.max((a + (b - a) * t).abs());
-                }
-            }
-        }
-        if p > ceil {
-            need[i] = ceil / p;
-        }
-    }
+    let need: Vec<f64> = true_peak_envelope(channels)
+        .into_iter()
+        .map(|p| if p > ceil { ceil / p } else { 1.0 })
+        .collect();
     // Sliding-window minimum over [i-la, i] equivalent: gain at i = min(need[i..i+la]).
     let mut min_g = vec![1.0f64; n];
     let mut dq: std::collections::VecDeque<usize> = std::collections::VecDeque::new();
@@ -283,5 +320,45 @@ pub fn limit(
             let gain = avg[j].min(min_g[src.min(n - 1)]).min(1.0);
             c[j] = (orig[src] as f64 * gain) as f32;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::audio::Audio;
+    use crate::measure::measure;
+
+    /// A sine at fs/4 sampled 45 degrees off its crests: samples reach only -3 dBFS
+    /// while the reconstructed waveform reaches 0 dBTP.
+    fn inter_sample_sine(fs: u32, secs: f64) -> Audio {
+        let n = (fs as f64 * secs) as usize;
+        let s: Vec<f32> = (0..n)
+            .map(|i| {
+                (std::f64::consts::FRAC_PI_2 * i as f64 + std::f64::consts::FRAC_PI_4).sin() as f32
+            })
+            .collect();
+        Audio::new(fs, vec![s.clone(), s])
+    }
+
+    #[test]
+    fn limiter_catches_inter_sample_peaks() {
+        let mut a = inter_sample_sine(48000, 2.0);
+        let before = measure(&a).unwrap();
+        assert!(before.sample_peak_db < -2.9, "{before:?}");
+        assert!(before.true_peak_dbtp > -0.3, "{before:?}");
+        limit(&mut a.channels, 48000.0, -1.0, 5.0, 80.0);
+        // Skip the abrupt start and end of the test tone.
+        let mid = Audio::new(
+            48000,
+            a.channels.iter().map(|c| c[4800..91200].to_vec()).collect(),
+        );
+        let after = measure(&mid).unwrap();
+        // For this tone the true peak is exactly sample peak + 3.01 dB, so check
+        // the -1 dBTP ceiling analytically ...
+        let true_peak = after.sample_peak_db + 20.0 * std::f64::consts::SQRT_2.log10();
+        assert!((true_peak + 1.0).abs() < 0.05, "{after:?}");
+        // ... and with the meter, which reads about 0.1 dB high at fs/4.
+        assert!(after.true_peak_dbtp <= -0.85, "{after:?}");
     }
 }
