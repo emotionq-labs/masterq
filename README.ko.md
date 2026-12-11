@@ -21,9 +21,9 @@ Rust로 만든 크로스플랫폼(macOS · Windows · Linux) 음원 마스터링
 
 ```bash
 # 예: macOS Apple Silicon
-gh release download v0.2.1 -R emotionq-labs/masterq -p "*aarch64-apple-darwin.tar.gz*"
-shasum -a 256 -c masterq-v0.2.1-aarch64-apple-darwin.tar.gz.sha256
-tar xzf masterq-v0.2.1-aarch64-apple-darwin.tar.gz
+gh release download v0.2.2 -R emotionq-labs/masterq -p "*aarch64-apple-darwin.tar.gz*"
+shasum -a 256 -c masterq-v0.2.2-aarch64-apple-darwin.tar.gz.sha256
+tar xzf masterq-v0.2.2-aarch64-apple-darwin.tar.gz
 ```
 
 바이너리는 아직 코드 서명되지 않았습니다. 브라우저로 받은 바이너리를 macOS가 막으면

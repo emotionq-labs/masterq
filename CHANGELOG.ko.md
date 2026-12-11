@@ -7,6 +7,8 @@
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-12
+
 ### 변경
 - true peak가 ceiling 바로 아래에 맞춰집니다(ceiling -1.0에서 약 -1.0 dBTP, 이전에는 약 -1.3). 리미터가 0.3 dB를
   미리 남겨 두지 않습니다. 측정값이 그래도 ceiling을 넘으면 곡 전체 gain이 아니라 리미터 ceiling만 낮춥니다.
