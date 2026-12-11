@@ -91,8 +91,10 @@ mod tests {
             "{:?}",
             rep.after
         );
+        // Just under the ceiling: not above it, and without giving up headroom.
         assert!(
-            rep.after.true_peak_dbtp <= p.true_peak_dbtp + 0.05,
+            rep.after.true_peak_dbtp <= p.true_peak_dbtp
+                && rep.after.true_peak_dbtp > p.true_peak_dbtp - 0.1,
             "{:?}",
             rep.after
         );

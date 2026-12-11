@@ -34,6 +34,49 @@ pub fn to_rate(a: Audio, target: Option<u32>) -> Result<(Audio, Option<u32>)> {
     }
 }
 
+/// Extra attenuation used when pulling a true-peak overshoot back under the ceiling.
+const TP_PAD_DB: f64 = 0.01;
+
+/// Loudness error left after a candidate has been trimmed under the ceiling.
+fn error_after_trim(m: &Loudness, target: f64, ceiling: f64) -> f64 {
+    let over = m.true_peak_dbtp - ceiling;
+    let trim = if over > 0.0 { over + TP_PAD_DB } else { 0.0 };
+    (target - (m.integrated_lufs - trim)).abs()
+}
+
+/// Search the input gain and limiter ceiling that land on `target` LUFS under `ceiling`
+/// dBTP, and return the best pass. `render(gain_db, limiter_ceiling_db)` produces one.
+///
+/// Gain only follows the loudness error. If the meter still reads above the ceiling, the
+/// limiter ceiling is lowered by that overshoot, so no headroom is reserved up front.
+fn search<T>(
+    mut gain: f64,
+    target: f64,
+    ceiling: f64,
+    mut render: impl FnMut(f64, f64) -> Result<(T, Loudness)>,
+) -> Result<(T, Loudness, f64)> {
+    let mut limiter_ceiling = ceiling;
+    let mut best: Option<(f64, T, Loudness, f64)> = None;
+    for _ in 0..8 {
+        let (out, m) = render(gain, limiter_ceiling)?;
+        let err = target - m.integrated_lufs;
+        let tp_over = m.true_peak_dbtp - ceiling;
+        let score = error_after_trim(&m, target, ceiling);
+        if best.as_ref().is_none_or(|b| score < b.0) {
+            best = Some((score, out, m, gain));
+        }
+        if tp_over <= 0.0 && err.abs() <= 0.1 {
+            break;
+        }
+        gain += err.clamp(-6.0, 6.0);
+        if tp_over > 0.0 {
+            limiter_ceiling -= tp_over + TP_PAD_DB;
+        }
+    }
+    let (_, out, m, gain) = best.expect("at least one pass");
+    Ok((out, m, gain))
+}
+
 pub fn master(audio: &Audio, p: &Preset) -> Result<(Audio, Loudness, f64)> {
     p.validate()?;
     let fs = audio.sample_rate as f64;
@@ -56,35 +99,27 @@ pub fn master(audio: &Audio, p: &Preset) -> Result<(Audio, Loudness, f64)> {
             "input is silent; cannot reach target loudness".into(),
         ));
     }
-    let mut gain = p.target_lufs - pre.integrated_lufs;
-    let margin = 0.3;
-    let mut best: Option<(Audio, Loudness, f64)> = None;
-    for _ in 0..8 {
-        let mut a = base.clone();
-        a.apply_gain_db(gain);
-        dsp::limit(
-            &mut a.channels,
-            fs,
-            p.true_peak_dbtp - margin,
-            p.limiter_lookahead_ms,
-            p.limiter_release_ms,
-        );
-        let m = measure(&a)?;
-        let err = p.target_lufs - m.integrated_lufs;
-        let tp_over = m.true_peak_dbtp - p.true_peak_dbtp;
-        best = Some((a, m, gain));
-        if tp_over <= 0.0 && err.abs() <= 0.1 {
-            break;
-        }
-        gain += err.clamp(-6.0, 6.0);
-        if tp_over > 0.0 {
-            gain -= tp_over.min(1.0);
-        }
-    }
-    let (mut out, mut m, gain) = best.unwrap();
+    let (mut out, mut m, gain) = search(
+        p.target_lufs - pre.integrated_lufs,
+        p.target_lufs,
+        p.true_peak_dbtp,
+        |gain, limiter_ceiling| {
+            let mut a = base.clone();
+            a.apply_gain_db(gain);
+            dsp::limit(
+                &mut a.channels,
+                fs,
+                limiter_ceiling,
+                p.limiter_lookahead_ms,
+                p.limiter_release_ms,
+            );
+            let m = measure(&a)?;
+            Ok((a, m))
+        },
+    )?;
     // Final safety trim if true peak is still above the ceiling.
     if m.true_peak_dbtp > p.true_peak_dbtp {
-        out.apply_gain_db(p.true_peak_dbtp - m.true_peak_dbtp - 0.01);
+        out.apply_gain_db(p.true_peak_dbtp - m.true_peak_dbtp - TP_PAD_DB);
         m = measure(&out)?;
     }
     out.fade(p.fade_in_secs, p.fade_out_secs);
@@ -262,4 +297,42 @@ pub fn master_album(
         concat_file,
         pass,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn loudness(integrated_lufs: f64, true_peak_dbtp: f64) -> Loudness {
+        Loudness {
+            integrated_lufs,
+            lra: 0.0,
+            true_peak_dbtp,
+            sample_peak_db: true_peak_dbtp,
+        }
+    }
+
+    #[test]
+    fn search_keeps_the_best_pass_not_the_last() {
+        // The second pass comes closest to the target; later ones drift away again.
+        let lufs = [-12.0, -10.2, -10.9, -11.0, -11.0, -11.0, -11.0, -11.0];
+        let mut pass = 0;
+        let (chosen, m, _) = search(0.0, -10.0, -1.0, |_, _| {
+            pass += 1;
+            Ok((pass, loudness(lufs[pass - 1], -1.5)))
+        })
+        .unwrap();
+        assert_eq!((chosen, m.integrated_lufs), (2, -10.2));
+    }
+
+    #[test]
+    fn search_fixes_overshoot_with_the_limiter_ceiling_not_the_gain() {
+        // A meter that reads 0.4 dB above whatever ceiling the limiter was given.
+        let (_, m, gain) = search(3.0, -10.0, -1.0, |gain, limiter_ceiling| {
+            Ok(((), loudness(-13.0 + gain, limiter_ceiling + 0.4)))
+        })
+        .unwrap();
+        assert_eq!(gain, 3.0);
+        assert!(m.true_peak_dbtp <= -1.0, "{m:?}");
+    }
 }
