@@ -13,6 +13,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 - CI and release workflows use Node.js 24 based actions (`actions/checkout@v5`, `upload-artifact@v6`,
   `download-artifact@v7`).
 
+### Fixed
+- The limiter now detects inter-sample (true) peaks with a 4x windowed-sinc interpolator. Its linear
+  interpolation could never exceed the neighbouring samples, so true peaks slipped through, the pipeline turned
+  the whole track down to compensate, and loud targets were missed (e.g. `loud` landing at -10.6 LUFS and
+  failing). Output of the same input and preset differs slightly from 0.2.0.
+
 ## [0.2.0] - 2026-12-11
 
 ### Added

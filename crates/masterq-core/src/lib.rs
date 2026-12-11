@@ -62,6 +62,43 @@ mod tests {
         );
     }
 
+    /// Decaying noise hits over a quiet tone: broadband transients with many
+    /// inter-sample peaks, so a loud target needs real limiting.
+    fn percussive(fs: u32, secs: f64) -> Audio {
+        let mut seed = 0x2545_f491_u32;
+        let hit = fs as usize / 2;
+        let mut a = tone(fs, secs, 0.1);
+        for c in &mut a.channels {
+            for (i, s) in c.iter_mut().enumerate() {
+                seed ^= seed << 13;
+                seed ^= seed >> 17;
+                seed ^= seed << 5;
+                let noise = seed as f32 / u32::MAX as f32 * 2.0 - 1.0;
+                let decay = (-((i % hit) as f32) / (0.05 * fs as f32)).exp();
+                *s += 0.8 * noise * decay;
+            }
+        }
+        a
+    }
+
+    #[test]
+    fn loud_target_is_reached_on_transient_material() {
+        let a = percussive(48000, 10.0);
+        let p = Preset::builtin("loud").unwrap();
+        let (_, rep) = master_track(&a, &p, "t").unwrap();
+        assert!(
+            (rep.after.integrated_lufs - p.target_lufs).abs() <= 0.5,
+            "{:?}",
+            rep.after
+        );
+        assert!(
+            rep.after.true_peak_dbtp <= p.true_peak_dbtp + 0.05,
+            "{:?}",
+            rep.after
+        );
+        assert!(rep.pass);
+    }
+
     #[test]
     fn recommend_is_valid_and_reasoned() {
         let a = tone(44100, 10.0, 0.3);
