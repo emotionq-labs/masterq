@@ -7,6 +7,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-12
+
 ### Changed
 - Release workflow: both macOS targets are built in a single job, so a release needs one hosted macOS runner
   instead of two (lowers the chance of a release stalling on GitHub's macOS runner capacity; it cannot remove it).
