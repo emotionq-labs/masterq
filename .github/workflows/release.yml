@@ -8,40 +8,50 @@ permissions:
 
 jobs:
   build:
+    # One job per runner OS: both Apple targets share a single macOS runner, because hosted macOS
+    # runners are the scarce ones and a job that never gets a runner blocks the whole release.
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-latest, target: x86_64-unknown-linux-gnu, archive: tar.gz }
-          - { os: macos-latest, target: aarch64-apple-darwin, archive: tar.gz }
-          - { os: macos-latest, target: x86_64-apple-darwin, archive: tar.gz }
-          - { os: windows-latest, target: x86_64-pc-windows-msvc, archive: zip }
+          - { os: ubuntu-latest, targets: x86_64-unknown-linux-gnu, archive: tar.gz }
+          - { os: macos-latest, targets: "aarch64-apple-darwin,x86_64-apple-darwin", archive: tar.gz }
+          - { os: windows-latest, targets: x86_64-pc-windows-msvc, archive: zip }
     runs-on: ${{ matrix.os }}
+    env:
+      TARGETS: ${{ matrix.targets }}
+      ARCHIVE: ${{ matrix.archive }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.target }}
+          targets: ${{ matrix.targets }}
       - name: Build
-        run: cargo build --release --locked -p masterq-cli --target ${{ matrix.target }}
+        shell: bash
+        run: |
+          for target in ${TARGETS//,/ }; do
+            cargo build --release --locked -p masterq-cli --target "$target"
+          done
       - name: Package
         shell: bash
         run: |
-          name="masterq-${GITHUB_REF_NAME}-${{ matrix.target }}"
           exe=masterq
-          [ "${{ matrix.archive }}" = "zip" ] && exe=masterq.exe
-          mkdir "$name"
-          cp "target/${{ matrix.target }}/release/$exe" LICENSE-MIT LICENSE-APACHE README.md "$name/"
-          if [ "${{ matrix.archive }}" = "zip" ]; then
-            7z a "$name.zip" "$name" > /dev/null
-          else
-            tar czf "$name.tar.gz" "$name"
-          fi
-          file="$name.${{ matrix.archive }}"
-          if command -v sha256sum > /dev/null; then sha256sum "$file" > "$file.sha256"; else shasum -a 256 "$file" > "$file.sha256"; fi
-      - uses: actions/upload-artifact@v4
+          [ "$ARCHIVE" = "zip" ] && exe=masterq.exe
+          for target in ${TARGETS//,/ }; do
+            name="masterq-${GITHUB_REF_NAME}-${target}"
+            mkdir "$name"
+            cp "target/$target/release/$exe" LICENSE-MIT LICENSE-APACHE README.md "$name/"
+            if [ "$ARCHIVE" = "zip" ]; then
+              7z a "$name.zip" "$name" > /dev/null
+            else
+              tar czf "$name.tar.gz" "$name"
+            fi
+            file="$name.$ARCHIVE"
+            if command -v sha256sum > /dev/null; then sha256sum "$file" > "$file.sha256"; else shasum -a 256 "$file" > "$file.sha256"; fi
+          done
+      - uses: actions/upload-artifact@v6
         with:
-          name: masterq-${{ matrix.target }}
+          name: masterq-${{ matrix.os }}
           path: |
             masterq-*.tar.gz
             masterq-*.zip
@@ -51,8 +61,8 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v7
         with:
           pattern: masterq-*
           merge-multiple: true

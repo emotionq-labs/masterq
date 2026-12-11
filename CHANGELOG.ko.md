@@ -7,6 +7,12 @@
 
 ## [Unreleased]
 
+### 변경
+- 릴리스 워크플로: macOS 타깃 두 개를 job 하나에서 빌드해, 릴리스에 필요한 hosted macOS 러너가 두 대에서 한 대로 줄었습니다
+  (GitHub의 macOS 러너 부족으로 릴리스가 멈출 가능성을 낮추지만 없애지는 못합니다).
+- CI와 릴리스 워크플로가 Node.js 24 기반 액션을 사용합니다(`actions/checkout@v5`, `upload-artifact@v6`,
+  `download-artifact@v7`).
+
 ## [0.2.0] - 2026-12-11
 
 ### 추가
