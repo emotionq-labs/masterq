@@ -7,6 +7,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-12
+
 ### Changed
 - True peak now lands just under the ceiling (about -1.0 dBTP for a -1.0 ceiling, previously about -1.3): the
   limiter no longer reserves a fixed 0.3 dB. If the meter still reads above the ceiling, only the limiter ceiling
