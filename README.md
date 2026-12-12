@@ -23,9 +23,9 @@ verify it with the `.sha256` file, and put `masterq` on your `PATH`:
 
 ```bash
 # example: macOS Apple Silicon
-gh release download v0.2.2 -R emotionq-labs/masterq -p "*aarch64-apple-darwin.tar.gz*"
-shasum -a 256 -c masterq-v0.2.2-aarch64-apple-darwin.tar.gz.sha256
-tar xzf masterq-v0.2.2-aarch64-apple-darwin.tar.gz
+gh release download v0.2.3 -R emotionq-labs/masterq -p "*aarch64-apple-darwin.tar.gz*"
+shasum -a 256 -c masterq-v0.2.3-aarch64-apple-darwin.tar.gz.sha256
+tar xzf masterq-v0.2.3-aarch64-apple-darwin.tar.gz
 ```
 
 The binaries are not code-signed yet. If macOS blocks a browser-downloaded binary, run
@@ -45,6 +45,7 @@ masterq track song.wav --lufs -14 --tp -1.0
 masterq recommend ./album --goal streaming --save my.yaml   # analyze + suggest (with reasons)
 masterq album ./album --preset my.yaml
 masterq album ./album --preset streaming --gap 2 --concat
+masterq track song.wav --dry-run                  # measure and report only; writes nothing
 masterq track song.wav --format flac            # lossless FLAC (16/24-bit)
 masterq track song.wav --sample-rate 48000      # resample to 48 kHz before mastering
 masterq preset list
