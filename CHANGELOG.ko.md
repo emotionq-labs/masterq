@@ -7,6 +7,8 @@
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-12-13
+
 ### 추가
 - `masterq track --dry-run`: 마스터링 전체를 계산해 예상 라우드니스·true peak·gain을 보고하되 파일은 쓰지
   않습니다(`masterq album`에는 이미 있었습니다). `--json`에는 `"dry_run": true`와 쓰게 될 경로가 들어갑니다.

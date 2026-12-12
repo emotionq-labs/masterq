@@ -7,6 +7,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-12-13
+
 ### Added
 - `masterq track --dry-run` runs the full mastering pass and reports the resulting loudness, true peak and gain,
   but writes nothing (`masterq album` already had it). With `--json` the output carries `"dry_run": true` and the
