@@ -45,6 +45,7 @@ masterq track song.wav --lufs -14 --tp -1.0
 masterq recommend ./album --goal streaming --save my.yaml   # analyze + suggest (with reasons)
 masterq album ./album --preset my.yaml
 masterq album ./album --preset streaming --gap 2 --concat
+masterq track song.wav --dry-run                  # measure and report only; writes nothing
 masterq track song.wav --format flac            # lossless FLAC (16/24-bit)
 masterq track song.wav --sample-rate 48000      # resample to 48 kHz before mastering
 masterq preset list

@@ -16,6 +16,8 @@ pub struct TrackReport {
     pub after: Loudness,
     pub target_lufs: f64,
     pub true_peak_ceiling_dbtp: f64,
+    /// Total static gain applied: the loudness search gain plus any final safety trim. Does not
+    /// include the limiter's own gain reduction.
     pub gain_applied_db: f64,
     /// Original sample rate when the track was resampled before mastering.
     pub resampled_from_hz: Option<u32>,
@@ -77,6 +79,22 @@ fn search<T>(
     Ok((out, m, gain))
 }
 
+/// If `m` is still above `ceiling`, attenuate `out` just enough to land under it. Returns the
+/// updated measurement and the gain, which includes the trim.
+fn trim_under_ceiling(
+    out: &mut Audio,
+    m: Loudness,
+    gain: f64,
+    ceiling: f64,
+) -> Result<(Loudness, f64)> {
+    if m.true_peak_dbtp <= ceiling {
+        return Ok((m, gain));
+    }
+    let trim = ceiling - m.true_peak_dbtp - TP_PAD_DB;
+    out.apply_gain_db(trim);
+    Ok((measure(out)?, gain + trim))
+}
+
 pub fn master(audio: &Audio, p: &Preset) -> Result<(Audio, Loudness, f64)> {
     p.validate()?;
     let fs = audio.sample_rate as f64;
@@ -99,7 +117,7 @@ pub fn master(audio: &Audio, p: &Preset) -> Result<(Audio, Loudness, f64)> {
             "input is silent; cannot reach target loudness".into(),
         ));
     }
-    let (mut out, mut m, gain) = search(
+    let (mut out, m, gain) = search(
         p.target_lufs - pre.integrated_lufs,
         p.target_lufs,
         p.true_peak_dbtp,
@@ -118,10 +136,7 @@ pub fn master(audio: &Audio, p: &Preset) -> Result<(Audio, Loudness, f64)> {
         },
     )?;
     // Final safety trim if true peak is still above the ceiling.
-    if m.true_peak_dbtp > p.true_peak_dbtp {
-        out.apply_gain_db(p.true_peak_dbtp - m.true_peak_dbtp - TP_PAD_DB);
-        m = measure(&out)?;
-    }
+    let (m, gain) = trim_under_ceiling(&mut out, m, gain, p.true_peak_dbtp)?;
     out.fade(p.fade_in_secs, p.fade_out_secs);
     let _ = before;
     Ok((out, m, gain))
@@ -334,5 +349,35 @@ mod tests {
         .unwrap();
         assert_eq!(gain, 3.0);
         assert!(m.true_peak_dbtp <= -1.0, "{m:?}");
+    }
+
+    fn sine(amp: f32) -> Audio {
+        let ch: Vec<f32> = (0..48_000)
+            .map(|i| amp * (2.0 * std::f32::consts::PI * 997.0 * i as f32 / 48_000.0).sin())
+            .collect();
+        Audio::new(48_000, vec![ch.clone(), ch])
+    }
+
+    #[test]
+    fn safety_trim_is_counted_in_the_reported_gain() {
+        let mut a = sine(1.0);
+        let m = measure(&a).unwrap();
+        assert!(m.true_peak_dbtp > -0.5, "{m:?}");
+        let (m2, gain) = trim_under_ceiling(&mut a, m, 2.5, -1.0).unwrap();
+        assert!(m2.true_peak_dbtp <= -1.0, "{m2:?}");
+        let trim = gain - 2.5;
+        assert!(trim < -0.9, "trim {trim}");
+        // The reported gain change matches what the meter saw.
+        assert!((m2.true_peak_dbtp - (m.true_peak_dbtp + trim)).abs() < 0.02);
+    }
+
+    #[test]
+    fn safety_trim_leaves_audio_under_the_ceiling_alone() {
+        let mut a = sine(0.5);
+        let before = a.channels.clone();
+        let m = measure(&a).unwrap();
+        let (_, gain) = trim_under_ceiling(&mut a, m, 2.5, -1.0).unwrap();
+        assert_eq!(gain, 2.5);
+        assert_eq!(a.channels, before);
     }
 }

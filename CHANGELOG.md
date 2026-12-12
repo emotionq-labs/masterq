@@ -7,6 +7,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ## [Unreleased]
 
+### Added
+- `masterq track --dry-run` runs the full mastering pass and reports the resulting loudness, true peak and gain,
+  but writes nothing (`masterq album` already had it). With `--json` the output carries `"dry_run": true` and the
+  path it would have written to.
+
+### Fixed
+- `gain_applied_db` in the report now includes the final true-peak safety trim, so it matches the gain actually
+  applied. Before, it could be off by the trim (about 0.01 dB) on the rare passes that needed one.
+
 ## [0.2.2] - 2026-12-12
 
 ### Changed
