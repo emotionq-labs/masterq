@@ -52,6 +52,9 @@ enum Cmd {
         output: Option<PathBuf>,
         #[arg(long)]
         overwrite: bool,
+        /// Measure and report only; write nothing
+        #[arg(long)]
+        dry_run: bool,
         #[command(flatten)]
         c: Common,
     },
@@ -146,6 +149,7 @@ fn main() -> Result<()> {
             input,
             output,
             overwrite,
+            dry_run,
             c,
         } => {
             let p = load_preset(&c)?;
@@ -162,7 +166,7 @@ fn main() -> Result<()> {
                     fmt.ext()
                 ))
             });
-            if out.exists() && !overwrite {
+            if out.exists() && !overwrite && !dry_run {
                 bail!("{} exists; use --overwrite", out.display());
             }
             if out == input {
@@ -172,31 +176,39 @@ fn main() -> Result<()> {
             let (a, from) = to_rate(audio::read(&input)?, target)?;
             let (m, mut rep) = master_track(&a, &p, &input.file_name().unwrap().to_string_lossy())?;
             rep.resampled_from_hz = from;
-            encode::write(
-                &out,
-                &m,
-                &EncodeOptions {
-                    format: fmt,
-                    depth: BitDepth::parse(&p.bit_depth).unwrap(),
-                    dither: p.dither,
-                    mp3_kbps: p.mp3_kbps,
-                },
-            )?;
+            if !dry_run {
+                encode::write(
+                    &out,
+                    &m,
+                    &EncodeOptions {
+                        format: fmt,
+                        depth: BitDepth::parse(&p.bit_depth).unwrap(),
+                        dither: p.dither,
+                        mp3_kbps: p.mp3_kbps,
+                    },
+                )?;
+            }
             if c.json {
                 println!(
                     "{}",
                     serde_json::to_string_pretty(
-                        &serde_json::json!({"output": out, "report": rep})
+                        &serde_json::json!({"output": out, "dry_run": dry_run, "report": rep})
                     )?
                 );
             } else {
                 println!(
-                    "{}: {:.1} -> {:.1} LUFS, TP {:.2} dBTP  [{}]\n-> {}",
+                    "{}: {:.1} -> {:.1} LUFS, TP {:.2} dBTP, gain {:+.2} dB  [{}]\n{} {}",
                     rep.file,
                     rep.before.integrated_lufs,
                     rep.after.integrated_lufs,
                     rep.after.true_peak_dbtp,
+                    rep.gain_applied_db,
                     if rep.pass { "PASS" } else { "FAIL" },
+                    if dry_run {
+                        "(dry run, would write)"
+                    } else {
+                        "->"
+                    },
                     out.display()
                 );
             }

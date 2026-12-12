@@ -43,6 +43,7 @@ masterq track song.wav --lufs -14 --tp -1.0
 masterq recommend ./album --goal streaming --save my.yaml   # 분석 + 추천(근거 포함)
 masterq album ./album --preset my.yaml
 masterq album ./album --preset streaming --gap 2 --concat
+masterq track song.wav --dry-run                  # 측정·예상 결과만 보고, 파일은 쓰지 않음
 masterq track song.wav --format flac            # 무손실 FLAC (16/24-bit)
 masterq track song.wav --sample-rate 48000      # 마스터링 전에 48 kHz로 변환
 masterq preset list
