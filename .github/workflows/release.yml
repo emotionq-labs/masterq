@@ -91,6 +91,7 @@ jobs:
       - name: Install tauri-cli
         if: steps.tauri-cli-cache.outputs.cache-hit != 'true'
         continue-on-error: true
+        shell: bash # Windows defaults to PowerShell, which does not expand $TAURI_CLI_VERSION
         run: cargo install tauri-cli --version "$TAURI_CLI_VERSION" --locked
       - name: Build GUI installers
         id: gui
