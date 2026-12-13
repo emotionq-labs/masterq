@@ -10,6 +10,7 @@
 body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
 header { display: flex; align-items: baseline; gap: 12px; padding: 14px 24px; border-bottom: 1px solid var(--line); background: var(--card); }
 h1 { margin: 0; font-size: 20px; }
+.logo { align-self: center; border-radius: 6px; }
 h2 { margin: 0 0 10px; font-size: 15px; }
 .tag { font-size: 12px; color: var(--accent); }
 main { max-width: 980px; margin: 0 auto; padding: 20px 24px 40px; display: grid; gap: 18px; }

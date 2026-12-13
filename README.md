@@ -1,8 +1,8 @@
-# masterq
+<h1 align="center"><img src="assets/AppLogo.png" alt="MasterQ" width="420"></h1>
 
 **English** · [한국어](README.ko.md)
 
-> **AI Native** — masterq is built AI-native: designed, written and iterated together with AI (Claude), and its CLI is engineered to be driven by AI agents as a first-class user (`--json` output, deterministic exit codes, non-destructive defaults).
+> **AI Native** — MasterQ is built AI-native: designed, written and iterated together with AI (Claude), and its CLI is engineered to be driven by AI agents as a first-class user (`--json` output, deterministic exit codes, non-destructive defaults).
 >
 > **AI Native 제작** — 이 프로젝트는 AI와 함께 설계·구현한 AI Native 프로젝트이며, CLI는 AI 에이전트가 직접 호출하도록(`--json` 출력, 결정적 exit code, 비파괴 기본값) 설계되었습니다.
 
@@ -23,9 +23,9 @@ verify it with the `.sha256` file, and put `masterq` on your `PATH`:
 
 ```bash
 # example: macOS Apple Silicon
-gh release download v0.3.0 -R emotionq-labs/masterq -p "*aarch64-apple-darwin.tar.gz*"
-shasum -a 256 -c masterq-v0.3.0-aarch64-apple-darwin.tar.gz.sha256
-tar xzf masterq-v0.3.0-aarch64-apple-darwin.tar.gz
+gh release download v0.3.1 -R emotionq-labs/masterq -p "*aarch64-apple-darwin.tar.gz*"
+shasum -a 256 -c masterq-v0.3.1-aarch64-apple-darwin.tar.gz.sha256
+tar xzf masterq-v0.3.1-aarch64-apple-darwin.tar.gz
 ```
 
 The binaries are not code-signed yet. If macOS blocks a browser-downloaded binary, run
@@ -90,9 +90,17 @@ the GUI is not part of the prebuilt CLI archives. Each file has a matching `.sha
 
 The installers are **not code-signed or notarized** yet, so the OS warns about an unidentified developer:
 
-- **macOS:** open the `.dmg` and drag `masterq` to *Applications*. If macOS refuses to open it, go to
-  *System Settings → Privacy & Security* and click *Open Anyway* (or run
-  `xattr -dr com.apple.quarantine /Applications/masterq.app`).
+- **macOS:** open the `.dmg` and drag `MasterQ` to *Applications*. The first launch is blocked with
+  *"MasterQ.app" Not Opened — Apple could not verify "MasterQ.app" is free of malware*. This is Gatekeeper reacting to
+  the missing notarization; the file is not damaged (compare it with the `.sha256` if in doubt). Do **not** click
+  *Move to Trash*. Click *Done*, then either:
+  1. Open *System Settings → Privacy & Security*, scroll down to the message that `MasterQ.app` was blocked, click
+     *Open Anyway* and confirm with your password or Touch ID. The button only appears after the app has been blocked
+     once, and for about an hour afterwards. Control-click → *Open* no longer bypasses the check on recent macOS.
+  2. Or remove the quarantine flag from a terminal, then open the app normally:
+     `xattr -dr com.apple.quarantine /Applications/MasterQ.app`
+
+  You only need to do this once per downloaded copy.
 - **Windows:** SmartScreen shows "Windows protected your PC". Click *More info → Run anyway*.
 - **Linux:** `chmod +x masterq-gui-*.AppImage && ./masterq-gui-*.AppImage`, or `sudo apt install ./masterq-gui-*.deb`.
   Built on Ubuntu 22.04; it needs WebKitGTK 4.1 (`libwebkit2gtk-4.1-0`).

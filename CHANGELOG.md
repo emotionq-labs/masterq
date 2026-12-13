@@ -7,6 +7,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-13
+
+### Changed
+- The app is now branded **MasterQ**: the desktop app is named `MasterQ` (window title, `MasterQ.app`, installer names)
+  and the docs use the same spelling. The `masterq` CLI command, crate names, repository URL and release asset names
+  are unchanged.
+- New app icon for the desktop app (also shown in the app header) and a new logo at the top of the READMEs.
+- The Linux `.deb` package is now named `master-q` (it follows the new product name); the installed executable is still
+  `masterq-gui`. Remove it with `sudo apt remove master-q`. An earlier `.deb` is not replaced by an upgrade.
+- The READMEs explain in detail how to open the unsigned macOS app (the Gatekeeper "Not Opened" dialog, *Open Anyway*,
+  `xattr`).
+
 ## [0.3.0] - 2026-12-13
 
 ### Added
