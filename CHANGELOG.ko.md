@@ -7,6 +7,8 @@
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-13
+
 ### 추가
 - 릴리스마다 데스크톱 GUI 설치 파일을 서명 없이 함께 배포합니다. macOS universal `.dmg`, Windows NSIS `-setup.exe`와
   `.msi`, Linux `.AppImage`와 `.deb`이며 각각 `.sha256`이 있습니다. 릴리스 워크플로가 바뀌는 pull request에서도
