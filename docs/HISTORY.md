@@ -103,5 +103,7 @@ balanced (-12) and loud (-10). Recommendations are heuristics, not a trained mod
   `.github/scripts/package-gui.sh` collects and checksums the installers.
 - `crates/masterq-gui/tauri.conf.json` (product name, bundle targets, icons), `icons/` (generated from `assets/AppIcon.png`
   with `cargo tauri icon`; the CLI is pinned as `TAURI_CLI_VERSION` in `release.yml`).
+- `ui/logo.png` and `ui/logo-dark.png` (the header logo) are cropped, 96 px high copies of `assets/AppLogo.png`; the dark
+  one recolors the wordmark to the dark-theme text color. Regenerate both when the logo changes.
 - `assets/` holds the icon and logo sources. `docs/` is documentation only and is not part of any build, installer,
   crate or GitHub source archive.

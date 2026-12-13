@@ -8,8 +8,12 @@
 </head>
 <body>
   <header>
-    <img class="logo" src="icon.png" alt="" width="28" height="28" />
-    <h1>MasterQ</h1>
+    <h1>
+      <picture>
+        <source srcset="logo-dark.png" media="(prefers-color-scheme: dark)" />
+        <img class="logo" src="logo.png" alt="MasterQ" height="32" />
+      </picture>
+    </h1>
     <span class="tag">AI Native mastering</span>
     <span id="version" class="muted"></span>
   </header>

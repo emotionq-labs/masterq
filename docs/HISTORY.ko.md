@@ -100,4 +100,6 @@ MP3), `preset`(YAML), `pipeline`(트랙·앨범 마스터링), `analysis`(분석
   설치 파일을 모아 체크섬을 만듭니다.
 - `crates/masterq-gui/tauri.conf.json`(제품 이름, 번들 대상, 아이콘), `icons/`(`assets/AppIcon.png`에서 `cargo tauri icon`으로 생성,
   CLI 버전은 `release.yml`의 `TAURI_CLI_VERSION`으로 고정).
+- `ui/logo.png`, `ui/logo-dark.png`(앱 상단 로고)는 `assets/AppLogo.png`를 잘라 높이 96px로 만든 사본입니다. dark용은
+  글자를 dark theme 글자색으로 바꾼 것입니다. 로고가 바뀌면 둘 다 다시 만듭니다.
 - `assets/`에는 아이콘과 로고 원본이 있습니다. `docs/`는 문서 전용이며 어떤 빌드·설치 파일·crate·GitHub 소스 아카이브에도 들어가지 않습니다.

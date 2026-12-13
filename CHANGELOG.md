@@ -7,6 +7,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ## [Unreleased]
 
+### Changed
+- The desktop app header now shows the MasterQ logo (icon and wordmark), with light lettering in dark mode.
+
 ## [0.3.1] - 2026-12-13
 
 ### Changed
