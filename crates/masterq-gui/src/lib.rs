@@ -1,4 +1,4 @@
-//! masterq desktop GUI (Tauri). The frontend in `ui/` is plain HTML/JS; all audio work happens in
+//! MasterQ desktop GUI (Tauri). The frontend in `ui/` is plain HTML/JS; all audio work happens in
 //! `masterq-core` via the commands below.
 pub mod ops;
 
@@ -78,5 +78,5 @@ pub fn run() {
             master
         ])
         .run(tauri::generate_context!())
-        .expect("error while running masterq");
+        .expect("error while running MasterQ");
 }

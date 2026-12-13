@@ -1,8 +1,8 @@
-# Contributing to masterq
+# Contributing to MasterQ
 
 **English** · [한국어](CONTRIBUTING.ko.md)
 
-masterq follows **Git flow** and **Semantic Versioning**.
+MasterQ follows **Git flow** and **Semantic Versioning**.
 
 ## Branches
 

@@ -7,6 +7,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ## [Unreleased]
 
+### Changed
+- The app is now branded **MasterQ**: the desktop app is named `MasterQ` (window title, `MasterQ.app`, installer names)
+  and the docs use the same spelling. The `masterq` CLI command, crate names, repository URL and release asset names
+  are unchanged.
+- New app icon for the desktop app (also shown in the app header).
+
 ## [0.3.0] - 2026-12-13
 
 ### Added

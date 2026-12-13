@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "masterq",
+  "productName": "MasterQ",
   "version": "0.3.0",
   "identifier": "io.github.emotionq-labs.masterq",
   "build": {
@@ -10,7 +10,7 @@
     "withGlobalTauri": true,
     "windows": [
       {
-        "title": "masterq",
+        "title": "MasterQ",
         "width": 1040,
         "height": 760,
         "minWidth": 820,
