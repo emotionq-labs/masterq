@@ -1,4 +1,4 @@
-# MasterQ
+<h1 align="center"><img src="assets/AppLogo.png" alt="MasterQ" width="420"></h1>
 
 **English** · [한국어](README.ko.md)
 
