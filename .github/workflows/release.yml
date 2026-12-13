@@ -36,6 +36,12 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.targets }}
+      - name: Resolve release name
+        shell: bash
+        run: |
+          # Pull-request runs have no tag (GITHUB_REF_NAME would be "26/merge"), so name the files after the crate version.
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then tag="$GITHUB_REF_NAME"; else tag="v$(grep -m1 '^version' Cargo.toml | sed 's/.*"\(.*\)".*/\1/')"; fi
+          echo "RELEASE_TAG=$tag" >> "$GITHUB_ENV"
       - name: Build
         shell: bash
         run: |
@@ -48,7 +54,7 @@ jobs:
           exe=masterq
           [ "$ARCHIVE" = "zip" ] && exe=masterq.exe
           for target in ${TARGETS//,/ }; do
-            name="masterq-${GITHUB_REF_NAME}-${target}"
+            name="masterq-${RELEASE_TAG}-${target}"
             mkdir "$name"
             cp "target/$target/release/$exe" LICENSE-MIT LICENSE-APACHE README.md "$name/"
             if [ "$ARCHIVE" = "zip" ]; then
@@ -107,8 +113,7 @@ jobs:
         continue-on-error: true
         shell: bash
         run: |
-          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then tag="$GITHUB_REF_NAME"; else tag="v$(grep -m1 '"version"' crates/masterq-gui/tauri.conf.json | sed 's/.*: *"\(.*\)".*/\1/')"; fi
-          .github/scripts/package-gui.sh "$tag" "${{ matrix.gui }}"
+          .github/scripts/package-gui.sh "$RELEASE_TAG" "${{ matrix.gui }}"
       - name: Report GUI installer status
         if: always()
         shell: bash
