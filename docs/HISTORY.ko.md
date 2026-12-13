@@ -68,9 +68,10 @@ MP3), `preset`(YAML), `pipeline`(트랙·앨범 마스터링), `analysis`(분석
 - **(당분간) 무서명 배포.** Apple Developer ID와 Windows 인증서가 없습니다. macOS 번들은 **ad-hoc 서명**(`signingIdentity: "-"`)입니다.
   이것이 없으면 번들이 링커 서명뿐이라 `codesign --verify`가 실패하고 Apple Silicon이 앱을 손상된 것으로 보고할 수 있었습니다.
   공증은 아직 없어서 Gatekeeper가 경고합니다(로드맵 R1).
-- **Git flow.** `main`과 `develop`은 보호됩니다(PR + `test` 체크 3개, strict). 기능 PR은 `develop`에 squash로,
-  `release/X.Y.Z`는 `main`에 **머지 커밋**으로 머지하고, 주석 태그 `vX.Y.Z`를 그 머지 커밋에 붙인 뒤 `main`을 `develop`에 되돌려
-  머지하고 릴리스 브랜치를 지웁니다.
+- **Git flow.** `main`과 `develop`은 관리자를 포함해 모두에게 보호됩니다(PR + `test` 체크 3개 + `branch-policy`, strict).
+  merge commit만 허용합니다(squash와 rebase는 꺼 둠). `release/X.Y.Z`는 `main`에 머지하고, 주석 태그 `vX.Y.Z`를 그 머지
+  커밋에 붙인 뒤 `chore/backmerge-*` PR로 `main`을 `develop`에 되돌려 머지하고 릴리스 브랜치를 지웁니다. `branch-policy`는
+  규칙이 PR이 아니라 기본 브랜치에서 오도록 `pull_request_target`을 씁니다.
 - **Linux는 Ubuntu 22.04에서 빌드.** WebKitGTK 4.1(Tauri에 필요)이 있는 가장 오래된 러너입니다. 바이너리는 빌드 머신의 glibc에
   링크되므로, 더 새 러너를 쓰면 오래된 배포판이 빠집니다.
 

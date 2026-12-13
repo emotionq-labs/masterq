@@ -18,7 +18,11 @@ MasterQ follows **Git flow** and **Semantic Versioning**.
 
 1. `git checkout develop && git pull`, then `git checkout -b feature/<name>`.
 2. Open a pull request into `develop`. CI (`fmt`, `clippy -D warnings`, `test` on Linux/macOS/Windows) must pass.
-3. Use **merge commits** for `release/*` and `hotfix/*` into `main`; feature PRs into `develop` may be squashed.
+3. Every pull request is merged with a **merge commit**; squash and rebase merging are disabled.
+4. A branch that is behind its base must be updated (*Update branch*) and pass CI again before it can be merged.
+5. `main` and `develop` reject direct pushes, also from administrators. The `branch-policy` check enforces which
+   branches may target them: `develop` takes `feature/*`, `bugfix/*`, `release/*`, `hotfix/*` and
+   `chore/backmerge-*`; `main` takes only `release/*` and `hotfix/*` from this repository.
 
 ## Releasing
 

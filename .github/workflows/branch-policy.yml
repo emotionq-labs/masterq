@@ -1,0 +1,32 @@
+# Git flow: which head branch may open a pull request into which base branch (see CONTRIBUTING.md).
+# pull_request_target runs the copy of this file on the default branch, so a pull request cannot change the rule
+# it is checked against. It checks out no code and needs no token permissions.
+name: branch-policy
+
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize, edited]
+    branches: [main, develop]
+
+permissions: {}
+
+jobs:
+  branch-policy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check head branch against base branch
+        env:
+          BASE: ${{ github.base_ref }}
+          HEAD: ${{ github.head_ref }}
+          SAME_REPO: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+        run: |
+          case "$BASE:$SAME_REPO:$HEAD" in
+            main:true:release/* | main:true:hotfix/*) ;;
+            develop:*:feature/* | develop:*:bugfix/*) ;;
+            develop:true:release/* | develop:true:hotfix/* | develop:true:chore/backmerge-*) ;;
+            *)
+              echo "::error::'$HEAD' cannot be merged into '$BASE'."
+              echo "develop accepts feature/*, bugfix/*, release/*, hotfix/*, chore/backmerge-*."
+              echo "main accepts release/* and hotfix/* from this repository."
+              exit 1 ;;
+          esac
