@@ -23,9 +23,9 @@ verify it with the `.sha256` file, and put `masterq` on your `PATH`:
 
 ```bash
 # example: macOS Apple Silicon
-gh release download v0.3.1 -R emotionq-labs/masterq -p "*aarch64-apple-darwin.tar.gz*"
-shasum -a 256 -c masterq-v0.3.1-aarch64-apple-darwin.tar.gz.sha256
-tar xzf masterq-v0.3.1-aarch64-apple-darwin.tar.gz
+gh release download v0.4.0 -R emotionq-labs/masterq -p "*aarch64-apple-darwin.tar.gz*"
+shasum -a 256 -c masterq-v0.4.0-aarch64-apple-darwin.tar.gz.sha256
+tar xzf masterq-v0.4.0-aarch64-apple-darwin.tar.gz
 ```
 
 The binaries are not code-signed yet. If macOS blocks a browser-downloaded binary, run
@@ -71,6 +71,7 @@ CLI, core and a first desktop GUI (Tauri, `crates/masterq-gui`) are implemented.
 The desktop app drives the same core as the CLI: drop a file or an album folder (or use the open buttons), review the
 analysis, get a recommendation or pick a preset, tweak the settings, and master with a progress bar. Originals are never
 modified; output goes to `mastered/` next to the input (or a folder you choose, never the input folder itself).
+The header has a theme setting: **System** (follows the OS, the default), **Light** or **Dark**.
 Waveform view and loudness-matched A/B listening are not implemented yet.
 
 ```bash

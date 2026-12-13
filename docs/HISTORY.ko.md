@@ -1,0 +1,112 @@
+# 개발 내역
+
+[English](HISTORY.md) · **한국어**
+
+지금까지 만든 것, 그렇게 만든 이유, 코드만 봐서는 알기 어려운 점을 정리합니다. **2026-12-14** 기준: 최신 릴리스
+`v0.4.0`(GUI 테마 설정과 앱 상단 로고). 버전별 정확한 변경 목록은
+[CHANGELOG.ko.md](../CHANGELOG.ko.md)에, 앞으로 할 일은 [ROADMAP.ko.md](ROADMAP.ko.md)에 있습니다.
+
+## MasterQ란
+
+Rust로 만든 오픈소스 크로스플랫폼(macOS · Windows · Linux) 음원 마스터링 도구로, **CLI**(`masterq`)와 **데스크톱 GUI**
+(Tauri)를 제공합니다. AI를 활용한 앨범 제작 흐름에서 마스터링 단계를 자동화하려고 만들었습니다. 곡마다 측정하고, 작은 마스터링
+체인을 적용해 라우드니스와 true-peak 규격을 맞추며, 앨범 안의 곡들을 같은 음량으로 유지합니다. **AI Native**를 지향해서 CLI는
+AI 에이전트가 직접 호출하도록(`--json` 출력, 결정적 exit code, 비파괴 기본값) 설계했고, 프로젝트 자체도 AI 어시스턴트와 함께
+설계·구현했습니다.
+
+표기: 제품은 **MasterQ**로 쓰고, 명령·crate·저장소·릴리스 asset 이름은 소문자를 그대로 씁니다(`masterq`, `masterq-core`,
+`emotionq-labs/masterq`, `masterq-gui-vX.Y.Z-...`).
+
+## 구조
+
+Cargo workspace, edition 2021, 라이선스 `MIT OR Apache-2.0`.
+
+| Crate | 역할 |
+|---|---|
+| `masterq-core` | 라이브러리: 오디오 입출력, 측정, DSP 체인, 프리셋, 트랙·앨범 파이프라인, 분석과 추천. |
+| `masterq-cli` | `masterq` 바이너리(clap): `track`, `album`, `analyze`, `recommend`, `preset`. |
+| `masterq-gui` | Tauri 2 데스크톱 앱. `ui/`의 정적 프런트엔드(순수 HTML/JS/CSS, Node 빌드 없음)가 같은 코어를 감싼 Rust 커맨드(`capabilities`, `analyze`, `recommend`, `master`)를 호출합니다. |
+
+코어 모듈(`crates/masterq-core/src`): `audio`(symphonia 디코드, hound WAV), `measure`(`ebur128`로 EBU R128: integrated LUFS,
+LRA, true peak), `dsp`(biquad, bass-mono, 컴프레서, look-ahead 리미터), `resample`(rubato), `encode`(`flac-codec` FLAC, 선택
+MP3), `preset`(YAML), `pipeline`(트랙·앨범 마스터링), `analysis`(분석과 규칙 기반 추천).
+
+**마스터링 체인:** 하이패스 → 틸트 EQ → bass-mono → 컴프레서 → 라우드니스 매칭 → true-peak 리미터 → 디더.
+라우드니스 매칭은 목표에 가장 가까운 패스를 남기는 게인 탐색이고, 남은 true-peak 초과는 게인이 아니라 리미터 ceiling이
+흡수합니다. 앨범 모드는 모든 곡을 측정해 음량을 맞추고, 편차 허용치를 검사하며, 곡 사이에 간격을 둔 연속 파일도 쓸 수 있습니다.
+리포트는 JSON이고, exit code `2`는 라우드니스·true-peak·편차 규격을 못 맞췄다는 뜻입니다.
+
+**내장 프리셋:** `streaming`(-14 LUFS), `warm`(-12 LUFS, 따뜻한 쪽으로 약한 틸트), `loud`(-10 LUFS). `presets/` 폴더에 같은 세 개가
+샘플 YAML(`emotionq-*.yaml`)로 있습니다. GUI 목표는 streaming(-14), balanced(-12), loud(-10)입니다. 추천은 학습 모델이 아닌
+휴리스틱이며 모든 판단에 이유가 출력됩니다.
+
+## 릴리스 연표
+
+| 버전 | 날짜 | 핵심 |
+|---|---|---|
+| 0.1.0 | 2026-12-10 | 코어, CLI, 프리셋, `recommend`, 앨범 모드, 3개 OS CI, CLI 바이너리와 체크섬을 올리는 릴리스 워크플로. |
+| 0.2.0 | 2026-12-11 | FLAC 출력, 선택 MP3(`mp3` feature, LAME은 LGPL), 샘플레이트 변환, 레이트가 섞인 앨범 concat, 첫 GUI, 영·한 이중 문서와 `CLAUDE.md`. |
+| 0.2.1 | 2026-12-12 | 리미터가 샘플 사이 피크를 감지(4x 보간)하고 음원을 2.5 ms 늦추지 않음, 릴리스 워크플로의 macOS job 하나로 통합. |
+| 0.2.2 | 2026-12-12 | true peak가 ceiling 바로 아래에 안착, 라우드니스 탐색이 최선의 패스를 유지. |
+| 0.2.3 | 2026-12-13 | `track --dry-run`, `gain_applied_db`에 safety trim 반영. |
+| 0.2.4 | 2026-12-13 | bass-mono 수정(저역이 모노가 되지 않았음), 합성 신호 골든 회귀 테스트. |
+| 0.3.0 | 2026-12-13 | 릴리스마다 GUI 설치 파일 배포: macOS universal `.dmg`, Windows NSIS + `.msi`, Linux `.AppImage` + `.deb`. Linux CLI를 Ubuntu 22.04(glibc 2.35)에서 빌드. |
+| 0.3.1 | 2026-12-13 | MasterQ 표기, 새 앱 아이콘과 README 로고, `.deb` 패키지 이름 `master-q`, macOS 첫 실행 안내 보강. |
+| 0.4.0 | 2026-12-14 | GUI 테마 설정(System / Light / Dark)과 앱 상단 MasterQ 로고. |
+
+## 결정과 이유
+
+- **자체 DSP, ffmpeg 없음.** 플랫폼마다 단일 바이너리이고, 결과를 테스트로 고정할 수 있습니다.
+- **LAME은 기본 빌드에서 제외.** MP3에는 LAME(LGPL-3.0)이 필요해서 opt-in `mp3` feature 뒤에 두고 릴리스 바이너리와 GUI에서는 뺍니다.
+  호환되지 않는 라이선스의 의존성을 기본 빌드에 넣지 않습니다.
+- **정적 프런트엔드의 Tauri.** 유지할 Node 도구 체인이나 번들러가 없고, CSP는 `default-src 'self'`입니다.
+- **GUI 테마는 JavaScript에서 결정.** `ui/theme.js`가 실제 적용할 `light`/`dark` 값을 `<html data-theme>`에 넣으므로, CSS와 로고는
+  `prefers-color-scheme`를 쓰지 않습니다(직접 고른 값이 OS 설정보다 우선해야 합니다). CSP가 inline script를 막고 첫 화면부터 테마가
+  적용되어야 해서 별도 파일로 만들어 `<head>`에서 불러옵니다. 선택은 `localStorage`에 저장하고, 창 제목 표시줄은 창의 `setTheme` API로
+  맞춥니다.
+- **기본은 비파괴.** 출력은 `mastered/`로 가고, GUI는 출력 폴더가 입력 폴더와 같으면 거부합니다.
+- **(당분간) 무서명 배포.** Apple Developer ID와 Windows 인증서가 없습니다. macOS 번들은 **ad-hoc 서명**(`signingIdentity: "-"`)입니다.
+  이것이 없으면 번들이 링커 서명뿐이라 `codesign --verify`가 실패하고 Apple Silicon이 앱을 손상된 것으로 보고할 수 있었습니다.
+  공증은 아직 없어서 Gatekeeper가 경고합니다(로드맵 R1).
+- **Git flow.** `main`과 `develop`은 보호됩니다(PR + `test` 체크 3개, strict). 기능 PR은 `develop`에 squash로,
+  `release/X.Y.Z`는 `main`에 **머지 커밋**으로 머지하고, 주석 태그 `vX.Y.Z`를 그 머지 커밋에 붙인 뒤 `main`을 `develop`에 되돌려
+  머지하고 릴리스 브랜치를 지웁니다.
+- **Linux는 Ubuntu 22.04에서 빌드.** WebKitGTK 4.1(Tauri에 필요)이 있는 가장 오래된 러너입니다. 바이너리는 빌드 머신의 glibc에
+  링크되므로, 더 새 러너를 쓰면 오래된 배포판이 빠집니다.
+
+## 잊기 쉬운 교훈
+
+- **돌아가는지만이 아니라 숫자를 검증하세요.** 리미터가 true peak를 놓치고 지연을 만든 적이 있고, bass-mono가 side 신호를 줄이지 않고
+  키운 적이 있습니다. 둘 다 측정으로 찾았고, 이제 골든 테스트가 지킵니다.
+- **`continue-on-error`는 실패를 가립니다.** `release.yml`의 GUI 단계는 CLI 릴리스를 막으면 안 되므로, 설치 파일 빌드가 깨져도 실행은
+  초록으로 보입니다. 릴리스 워크플로를 바꾼 뒤에는 실행의 artifact 목록을 보고 job 로그를 읽으세요.
+- **PR 실행은 태그 실행과 다릅니다.** PR에서 `GITHUB_REF_NAME`은 태그가 아니라 `26/merge` 같은 값이라, 파일 이름은 "Resolve release
+  name" 단계가 정하는 `RELEASE_TAG`로 만듭니다. `release` job은 `v*` 태그에서만 실행됩니다.
+- **Windows 단계는 PowerShell로 실행됩니다.** `$VAR`가 있는 단계는 `shell: bash`가 필요합니다(`$TAURI_CLI_VERSION`이 비어서
+  `cargo install --version ''`가 Windows에서 조용히 실패한 적이 있습니다).
+- **MSI는 사전 릴리스 버전을 담을 수 없어서** `v*-*` 태그에서는 `msi`를 뺍니다.
+- **macOS 러너는 귀합니다.** 두 Apple 타깃과 GUI가 macOS job 하나를 공유하며, 릴리스를 다시 돌리는 것은 의식적인 결정이어야
+  합니다. 패키징 파일만 바뀌면 `release.yml`이 (게시 없이) 빌드만 합니다.
+- **릴리스 노트는 두 changelog에 모두 있어야 합니다.** 워크플로가 `CHANGELOG.md`와 `CHANGELOG.ko.md`의 `[X.Y.Z]` 항목으로 GitHub
+  Release 본문을 만들고, 한쪽이라도 없으면 실패합니다.
+- **Tauri는 `productName`으로 패키지 이름을 정합니다.** `MasterQ`로 바꾸자 macOS 번들이 `MasterQ.app`, `.deb` 패키지가 `master-q`가 되었고,
+  실행 파일은 `masterq-gui` 그대로입니다.
+
+## 검증한 것과 하지 못한 것
+
+- **검증함:** Linux·macOS·Windows의 CI(fmt, clippy `-D warnings`, 테스트), 3개 OS 설치 파일 빌드의 파일 형식과 체크섬, macOS universal
+  `.dmg`의 두 아키텍처·유효한 ad-hoc 서명·앱 실행, 소유자가 내려받은 빌드에서 본 Gatekeeper 창과 문서화한 해결 방법.
+- **GUI 테마:** Tauri API를 mock한 브라우저에서 확인했고, macOS 앱에서의 동작은 소유자가 확인했습니다. Windows와 Linux에서는
+  확인하지 않았습니다.
+- **검증하지 못함:** 실제 기기에서 Windows·Linux 설치 파일을 설치해 실행하는 것, Windows SmartScreen 창, OS별 셸에서 앱 아이콘이
+  어떻게 보이는지. 로드맵 R10을 보세요.
+
+## 파일 위치
+
+- `.github/workflows/ci.yml`(체크)과 `release.yml`(`v*` 태그의 CLI 아카이브와 GUI 설치 파일), `.github/scripts/package-gui.sh`가
+  설치 파일을 모아 체크섬을 만듭니다.
+- `crates/masterq-gui/tauri.conf.json`(제품 이름, 번들 대상, 아이콘), `icons/`(`assets/AppIcon.png`에서 `cargo tauri icon`으로 생성,
+  CLI 버전은 `release.yml`의 `TAURI_CLI_VERSION`으로 고정).
+- `ui/logo.png`, `ui/logo-dark.png`(앱 상단 로고)는 `assets/AppLogo.png`를 잘라 높이 96px로 만든 사본입니다. dark용은
+  글자를 dark theme 글자색으로 바꾼 것입니다. 로고가 바뀌면 둘 다 다시 만듭니다.
+- `assets/`에는 아이콘과 로고 원본이 있습니다. `docs/`는 문서 전용이며 어떤 빌드·설치 파일·crate·GitHub 소스 아카이브에도 들어가지 않습니다.
