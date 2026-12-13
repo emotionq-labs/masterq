@@ -7,6 +7,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-13
+
 ### Added
 - Desktop GUI installers are now published with each release, unsigned: a universal macOS `.dmg`, a Windows
   NSIS `-setup.exe` and `.msi`, and a Linux `.AppImage` and `.deb`, each with a `.sha256`. The release workflow also
