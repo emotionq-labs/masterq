@@ -132,24 +132,28 @@ pub fn tilt(channels: &mut [Vec<f32>], fs: f64, db: f64) {
     }
 }
 
-/// Make content below `f0` mono (stereo only). Uses a complementary LR split:
-/// high = x - lowpass(x), so the sum of bands is flat in magnitude.
+/// Make content below `f0` mono (stereo only).
+///
+/// Works in mid/side: the mid signal is left untouched and the side signal goes
+/// through a 4th-order Butterworth high-pass at `f0`, so stereo width below `f0`
+/// is removed (-3 dB at `f0`, -24 dB/oct below it) while mono bass keeps its level
+/// and phase. (A "complementary" split, `x - lowpass(x)`, is not a high-pass for
+/// a non-linear-phase low-pass: it boosts the side signal around `f0`.)
 pub fn bass_mono(channels: &mut [Vec<f32>], fs: f64, f0: f64) {
     if f0 <= 0.0 || channels.len() != 2 {
         return;
     }
     let n = channels[0].len();
-    let mut lp = [butter4_lp(fs, f0), butter4_lp(fs, f0)];
+    let mut hp = butter4_hp(fs, f0);
     for i in 0..n {
         let l = channels[0][i] as f64;
         let r = channels[1][i] as f64;
-        let t = lp[0][0].process(l);
-        let ll = lp[0][1].process(t);
-        let t = lp[1][0].process(r);
-        let lr = lp[1][1].process(t);
-        let mono_low = (ll + lr) * 0.5;
-        channels[0][i] = (l - ll + mono_low) as f32;
-        channels[1][i] = (r - lr + mono_low) as f32;
+        let mid = (l + r) * 0.5;
+        let side = (l - r) * 0.5;
+        let side = hp[0].process(side);
+        let side = hp[1].process(side);
+        channels[0][i] = (mid + side) as f32;
+        channels[1][i] = (mid - side) as f32;
     }
 }
 
@@ -382,5 +386,68 @@ mod tests {
         assert_eq!(peak, 2400);
         assert!(out[2400] <= 10f32.powf(-6.0 / 20.0) + 1e-6);
         assert!(out[4799] > 0.0, "last sample was dropped");
+    }
+
+    /// RMS of the steady part of `x` (skips the first second of filter settling).
+    fn rms(x: &[f32], fs: f64) -> f64 {
+        let x = &x[fs as usize..];
+        (x.iter().map(|s| (*s as f64).powi(2)).sum::<f64>() / x.len() as f64).sqrt()
+    }
+
+    fn sine_pair(fs: f64, freq: f64, right_sign: f32) -> Vec<Vec<f32>> {
+        let n = (fs * 3.0) as usize;
+        let l: Vec<f32> = (0..n)
+            .map(|i| (0.5 * (2.0 * std::f64::consts::PI * freq * i as f64 / fs).sin()) as f32)
+            .collect();
+        let r: Vec<f32> = l.iter().map(|s| s * right_sign).collect();
+        vec![l, r]
+    }
+
+    fn side_rms(c: &[Vec<f32>], fs: f64) -> f64 {
+        let s: Vec<f32> = c[0].iter().zip(&c[1]).map(|(l, r)| (l - r) * 0.5).collect();
+        rms(&s, fs)
+    }
+
+    #[test]
+    fn bass_mono_removes_side_content_below_the_cutoff() {
+        let fs = 48000.0;
+        for (freq, min_db) in [(30.0, 40.0), (60.0, 18.0), (80.0, 10.0)] {
+            // Pure side content: left and right in antiphase.
+            let mut c = sine_pair(fs, freq, -1.0);
+            let before = side_rms(&c, fs);
+            bass_mono(&mut c, fs, 120.0);
+            let dropped = 20.0 * (before / side_rms(&c, fs)).log10();
+            assert!(
+                dropped >= min_db,
+                "{freq} Hz side only dropped {dropped:.1} dB (want >= {min_db})"
+            );
+        }
+    }
+
+    #[test]
+    fn bass_mono_keeps_mono_bass_and_wide_highs_intact() {
+        let fs = 48000.0;
+        // In-phase bass is mid only: must pass through unchanged.
+        let mut mono = sine_pair(fs, 60.0, 1.0);
+        let orig = mono.clone();
+        bass_mono(&mut mono, fs, 120.0);
+        assert_eq!(mono, orig);
+        // Wide content well above the cutoff keeps its width (within 0.5 dB).
+        let mut wide = sine_pair(fs, 2000.0, -1.0);
+        let before = side_rms(&wide, fs);
+        bass_mono(&mut wide, fs, 120.0);
+        let change = 20.0 * (side_rms(&wide, fs) / before).log10();
+        assert!(change.abs() < 0.5, "2 kHz side changed by {change:.2} dB");
+    }
+
+    #[test]
+    fn bass_mono_ignores_mono_and_disabled_input() {
+        let mut one = vec![vec![0.5f32; 100]];
+        bass_mono(&mut one, 48000.0, 120.0);
+        assert_eq!(one, vec![vec![0.5f32; 100]]);
+        let mut c = sine_pair(48000.0, 60.0, -1.0);
+        let orig = c.clone();
+        bass_mono(&mut c, 48000.0, 0.0);
+        assert_eq!(c, orig);
     }
 }
