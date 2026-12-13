@@ -4,18 +4,25 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>MasterQ</title>
+  <!-- Loaded before the stylesheet so the first paint already has the chosen theme. -->
+  <script src="theme.js"></script>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <header>
     <h1>
-      <picture>
-        <source srcset="logo-dark.png" media="(prefers-color-scheme: dark)" />
-        <img class="logo" src="logo.png" alt="MasterQ" height="32" />
-      </picture>
+      <img class="logo logo-light" src="logo.png" alt="MasterQ" height="32" />
+      <img class="logo logo-dark" src="logo-dark.png" alt="MasterQ" height="32" />
     </h1>
     <span class="tag">AI Native mastering</span>
     <span id="version" class="muted"></span>
+    <label class="theme">Theme
+      <select id="theme">
+        <option value="system">System</option>
+        <option value="light">Light</option>
+        <option value="dark">Dark</option>
+      </select>
+    </label>
   </header>
 
   <main>

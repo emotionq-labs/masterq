@@ -1,16 +1,21 @@
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --bg: #f6f7f9; --fg: #1b1f27; --muted: #6a7282; --card: #fff; --line: #dde1e8;
   --accent: #2f7cf6; --ok: #1a9b63; --bad: #d23b3b;
 }
-@media (prefers-color-scheme: dark) {
-  :root { --bg: #14171d; --fg: #e6e9ef; --muted: #8b93a3; --card: #1c2028; --line: #2c323d; --accent: #5b9bff; }
+/* theme.js sets data-theme to the effective theme ("light" or "dark"). */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #14171d; --fg: #e6e9ef; --muted: #8b93a3; --card: #1c2028; --line: #2c323d; --accent: #5b9bff;
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
 header { display: flex; align-items: center; gap: 12px; padding: 14px 24px; border-bottom: 1px solid var(--line); background: var(--card); }
 h1 { margin: 0; align-self: center; font-size: 20px; line-height: 0; }
 .logo { height: 32px; width: auto; }
+.logo-dark, :root[data-theme="dark"] .logo-light { display: none; }
+:root[data-theme="dark"] .logo-dark { display: inline; }
+.theme { margin-left: auto; display: flex; gap: 6px; align-items: center; }
 h2 { margin: 0 0 10px; font-size: 15px; }
 .tag { font-size: 12px; color: var(--accent); }
 main { max-width: 980px; margin: 0 auto; padding: 20px 24px 40px; display: grid; gap: 18px; }
