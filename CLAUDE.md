@@ -2,6 +2,18 @@
 
 Open-source cross-platform music mastering tool (Rust core · CLI · Tauri GUI). Hosted at `emotionq-labs/masterq`.
 
+## Project documents in `docs/` — read before starting work
+
+- `docs/ROADMAP.md` — what to do next (prioritized items with why / how / done-when). Check it before proposing or
+  starting a feature, and pick items from it unless the owner asks for something else.
+- `docs/HISTORY.md` — what has been built, the architecture, the decisions behind it, and the release/CI lessons that
+  are easy to forget. Read it before touching the release workflow, packaging, or the DSP chain.
+- Keep them current in the same PR as the change: finishing a roadmap item means moving it into `HISTORY.md` (and the
+  release timeline) and deleting it from `ROADMAP.md`; a new decision or pitfall goes into `HISTORY.md`.
+- Both are bilingual (`*.ko.md`) like every other document, and `docs/` is documentation only: it is excluded from
+  GitHub source archives (`.gitattributes` `export-ignore`) and is never part of a build, installer or crate.
+  Do not put build inputs or assets that the app needs in `docs/` (shared images live in `assets/`).
+
 ## Documentation must be bilingual (English + Korean)
 
 - Every user-facing document exists in **English and Korean**: `README.md` + `README.ko.md`,

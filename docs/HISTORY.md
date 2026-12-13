@@ -1,0 +1,107 @@
+# Development history
+
+**English** · [한국어](HISTORY.ko.md)
+
+What has been built so far, why it was built that way, and what is non-obvious. Status as of **2026-12-13**: latest
+release `v0.3.0`; `v0.3.1` (MasterQ branding, new icon and logo) is in review. The exact per-version change list is in
+[CHANGELOG.md](../CHANGELOG.md); what comes next is in [ROADMAP.md](ROADMAP.md).
+
+## What MasterQ is
+
+An open-source, cross-platform (macOS · Windows · Linux) music mastering tool written in Rust, with a **CLI**
+(`masterq`) and a **desktop GUI** (Tauri). It exists to automate the mastering step of an AI-assisted album workflow:
+measure each track, apply a small mastering chain, hit a loudness and true-peak spec, and keep the tracks of an album
+at the same level. It is **AI native**: the CLI is built to be driven by AI agents (`--json` output, deterministic exit
+codes, non-destructive defaults), and the project itself was designed and written together with an AI assistant.
+
+Naming: the product is written **MasterQ**; the command, crates, repository and release asset names stay lowercase
+(`masterq`, `masterq-core`, `emotionq-labs/masterq`, `masterq-gui-vX.Y.Z-...`).
+
+## Architecture
+
+Cargo workspace, edition 2021, licence `MIT OR Apache-2.0`.
+
+| Crate | Role |
+|---|---|
+| `masterq-core` | Library: audio I/O, measurement, DSP chain, presets, track/album pipelines, analysis and recommendation. |
+| `masterq-cli` | The `masterq` binary (clap): `track`, `album`, `analyze`, `recommend`, `preset`. |
+| `masterq-gui` | Tauri 2 desktop app. A static frontend in `ui/` (plain HTML/JS/CSS, no Node build) calls Rust commands (`capabilities`, `analyze`, `recommend`, `master`) that wrap the same core. |
+
+Core modules (`crates/masterq-core/src`): `audio` (decode with symphonia, WAV via hound), `measure` (EBU R128 through
+`ebur128`: integrated LUFS, LRA, true peak), `dsp` (biquads, bass-mono, compressor, look-ahead limiter), `resample`
+(rubato), `encode` (FLAC via `flac-codec`; optional MP3), `preset` (YAML), `pipeline` (track and album mastering),
+`analysis` (analysis and rule-based recommendation).
+
+**Mastering chain:** high-pass → tilt EQ → bass-mono → compressor → loudness match → true-peak limiter → dither.
+The loudness match is a search over the gain that keeps the pass closest to the target; the limiter ceiling, not the
+gain, absorbs a remaining true-peak overshoot. Album mode measures every track, matches loudness, checks the
+deviation tolerance, and can write one continuous file with gaps. Reports are JSON; exit code `2` means the
+loudness/true-peak/deviation spec was not met.
+
+**Built-in presets:** `streaming` (-14 LUFS), `warm` (-12 LUFS, slight tilt toward warmth) and `loud` (-10 LUFS); the
+`presets/` folder holds the same three as sample YAML files (`emotionq-*.yaml`). The GUI offers the goals streaming (-14),
+balanced (-12) and loud (-10). Recommendations are heuristics, not a trained model, and every decision carries a printed reason.
+
+## Release timeline
+
+| Version | Date | Highlights |
+|---|---|---|
+| 0.1.0 | 2026-12-10 | Core, CLI, presets, `recommend`, album mode, CI on three OSes, release workflow with CLI binaries and checksums. |
+| 0.2.0 | 2026-12-11 | FLAC output, optional MP3 (`mp3` feature, LAME is LGPL), sample-rate conversion, mixed-rate album concat, first GUI, bilingual docs and `CLAUDE.md`. |
+| 0.2.1 | 2026-12-12 | Limiter detects inter-sample peaks (4x interpolation) and no longer delays the audio by 2.5 ms; one macOS job in the release workflow. |
+| 0.2.2 | 2026-12-12 | True peak lands just under the ceiling; the loudness search keeps the best pass. |
+| 0.2.3 | 2026-12-13 | `track --dry-run`; `gain_applied_db` includes the safety trim. |
+| 0.2.4 | 2026-12-13 | Bass-mono fixed (it did not make the low end mono); synthetic-signal golden regression tests. |
+| 0.3.0 | 2026-12-13 | GUI installers published with every release: macOS universal `.dmg`, Windows NSIS + `.msi`, Linux `.AppImage` + `.deb`; Linux CLI built on Ubuntu 22.04 (glibc 2.35). |
+| 0.3.1 | in review | MasterQ branding, new app icon and README logo, `.deb` package renamed `master-q`, clearer macOS first-launch instructions. |
+
+## Decisions and why
+
+- **Own DSP, no ffmpeg.** One self-contained binary per platform and results that tests can pin down.
+- **LAME stays out of default builds.** MP3 needs LAME (LGPL-3.0); it is behind the opt-in `mp3` feature and excluded from
+  release binaries and from the GUI. Do not add dependencies with incompatible licences to the default build.
+- **Tauri with a static frontend.** No Node toolchain or bundler to maintain; the CSP is `default-src 'self'`.
+- **Non-destructive by default.** Output goes to `mastered/`; the GUI refuses an output folder equal to the input folder.
+- **Unsigned distribution (for now).** There is no Apple Developer ID or Windows certificate. The macOS bundle is
+  **ad-hoc signed** (`signingIdentity: "-"`): without it the bundle was only linker-signed, `codesign --verify` failed and
+  Apple Silicon could report the app as damaged. It is still not notarized, so Gatekeeper warns (see R1 in the roadmap).
+- **Git flow.** `main` and `develop` are protected (pull request + the three `test` checks, strict). Feature PRs are
+  squash-merged into `develop`; `release/X.Y.Z` goes to `main` with a **merge commit**, the tag `vX.Y.Z` is annotated and
+  placed on that merge commit, then `main` is merged back into `develop` and the release branch is deleted.
+- **Linux builds on Ubuntu 22.04.** It is the oldest runner with WebKitGTK 4.1 (needed by Tauri); binaries link against
+  the build machine's glibc, so a newer runner would exclude older distributions.
+
+## Lessons that are easy to forget
+
+- **Test numbers, not just that it runs.** The limiter once let true peaks through and added latency; bass-mono once
+  boosted the side signal instead of removing it. Both were found by measuring, and the golden tests now guard them.
+- **`continue-on-error` hides failures.** The GUI steps in `release.yml` must not block the CLI release, so a broken
+  installer build still shows a green run. After any release-workflow change, list the run's artifacts and read the job logs.
+- **PR runs differ from tag runs.** In a pull request `GITHUB_REF_NAME` is `26/merge`, not a tag, so file names are built
+  from `RELEASE_TAG`, resolved in a "Resolve release name" step. The `release` job only runs for `v*` tags.
+- **Windows steps run in PowerShell.** Anything with `$VAR` needs `shell: bash` (an empty `$TAURI_CLI_VERSION` once made
+  `cargo install --version ''` fail silently on Windows).
+- **MSI cannot carry a pre-release version**, so the workflow drops `msi` for `v*-*` tags.
+- **macOS runners are scarce.** Both Apple targets and the GUI share one macOS job, and re-running a release needs a
+  deliberate decision. `release.yml` also builds (never publishes) when only the packaging files change.
+- **Release notes must exist in both changelogs.** The workflow assembles the GitHub Release body from the `[X.Y.Z]` entry
+  of `CHANGELOG.md` and `CHANGELOG.ko.md` and fails if either is missing.
+- **Tauri names packages from `productName`.** Changing it to `MasterQ` renamed the macOS bundle to `MasterQ.app` and the
+  `.deb` package to `master-q`; the executable stays `masterq-gui`.
+
+## What is verified and what is not
+
+- **Verified:** CI (fmt, clippy `-D warnings`, tests) on Linux, macOS and Windows; installer files build on all three OSes
+  with correct file types and checksums; the macOS universal `.dmg` has both architectures and a valid ad-hoc signature and
+  the app launches; the owner saw the Gatekeeper dialog on a downloaded build and the documented workaround applies.
+- **Not verified:** installing and launching the Windows and Linux installers on real machines; the Windows SmartScreen
+  dialog; the look of the app icon in each OS shell. See R10 in the roadmap.
+
+## Where things are
+
+- `.github/workflows/ci.yml` (checks) and `release.yml` (CLI archives and GUI installers on `v*` tags);
+  `.github/scripts/package-gui.sh` collects and checksums the installers.
+- `crates/masterq-gui/tauri.conf.json` (product name, bundle targets, icons), `icons/` (generated from `assets/AppIcon.png`
+  with `cargo tauri icon`; the CLI is pinned as `TAURI_CLI_VERSION` in `release.yml`).
+- `assets/` holds the icon and logo sources. `docs/` is documentation only and is not part of any build, installer,
+  crate or GitHub source archive.
