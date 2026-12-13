@@ -18,7 +18,11 @@ MasterQ는 **Git flow**와 **Semantic Versioning**을 따릅니다.
 
 1. `git checkout develop && git pull` 후 `git checkout -b feature/<name>`.
 2. `develop`으로 pull request를 엽니다. CI(`fmt`, `clippy -D warnings`, Linux/macOS/Windows `test`)가 통과해야 합니다.
-3. `release/*`와 `hotfix/*`를 `main`에 병합할 때는 **merge commit**을 쓰고, `develop`으로 가는 feature PR은 squash해도 됩니다.
+3. 모든 pull request는 **merge commit**으로 병합합니다. squash와 rebase merge는 꺼져 있습니다.
+4. 대상 브랜치보다 뒤처진 브랜치는 최신 내용을 반영(*Update branch*)하고 CI를 다시 통과해야 병합할 수 있습니다.
+5. `main`과 `develop`은 관리자를 포함해 직접 push할 수 없습니다. 대상에 따라 올릴 수 있는 브랜치는 `branch-policy` 체크가
+   검사합니다. `develop`은 `feature/*`, `bugfix/*`, `release/*`, `hotfix/*`, `chore/backmerge-*`를 받고, `main`은 이 저장소의
+   `release/*`와 `hotfix/*`만 받습니다.
 
 ## 릴리스
 

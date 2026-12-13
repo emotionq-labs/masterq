@@ -70,9 +70,11 @@ balanced (-12) and loud (-10). Recommendations are heuristics, not a trained mod
 - **Unsigned distribution (for now).** There is no Apple Developer ID or Windows certificate. The macOS bundle is
   **ad-hoc signed** (`signingIdentity: "-"`): without it the bundle was only linker-signed, `codesign --verify` failed and
   Apple Silicon could report the app as damaged. It is still not notarized, so Gatekeeper warns (see R1 in the roadmap).
-- **Git flow.** `main` and `develop` are protected (pull request + the three `test` checks, strict). Feature PRs are
-  squash-merged into `develop`; `release/X.Y.Z` goes to `main` with a **merge commit**, the tag `vX.Y.Z` is annotated and
-  placed on that merge commit, then `main` is merged back into `develop` and the release branch is deleted.
+- **Git flow.** `main` and `develop` are protected for everyone, administrators included (pull request + the three
+  `test` checks + `branch-policy`, strict). Only merge commits are allowed (squash and rebase are disabled).
+  `release/X.Y.Z` goes to `main`, the tag `vX.Y.Z` is annotated and placed on that merge commit, then `main` is merged back
+  into `develop` through a `chore/backmerge-*` pull request and the release branch is deleted. `branch-policy` uses
+  `pull_request_target` so that the rule comes from the default branch, not from the pull request.
 - **Linux builds on Ubuntu 22.04.** It is the oldest runner with WebKitGTK 4.1 (needed by Tauri); binaries link against
   the build machine's glibc, so a newer runner would exclude older distributions.
 
