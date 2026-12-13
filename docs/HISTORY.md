@@ -74,7 +74,9 @@ balanced (-12) and loud (-10). Recommendations are heuristics, not a trained mod
   `test` checks + `branch-policy`, strict). Only merge commits are allowed (squash and rebase are disabled).
   `release/X.Y.Z` goes to `main`, the tag `vX.Y.Z` is annotated and placed on that merge commit, then `main` is merged back
   into `develop` through a `chore/backmerge-*` pull request and the release branch is deleted. `branch-policy` uses
-  `pull_request_target` so that the rule comes from the default branch, not from the pull request.
+  `pull_request`: GitHub blocks `pull_request_target` on public repositories by default (the run ends in
+  `startup_failure`, and the missing required check blocks every merge). A pull request can therefore change the rule it
+  is checked against, so review changes to that file.
 - **Linux builds on Ubuntu 22.04.** It is the oldest runner with WebKitGTK 4.1 (needed by Tauri); binaries link against
   the build machine's glibc, so a newer runner would exclude older distributions.
 
