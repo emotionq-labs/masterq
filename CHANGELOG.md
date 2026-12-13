@@ -7,6 +7,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ## [Unreleased]
 
+## [0.2.4] - 2026-12-13
+
 ### Fixed
 - Bass mono (`mono_below_hz`) did not make the low end mono. It split the signal with `x - lowpass(x)`, which is
   not a high-pass for a non-linear-phase low-pass, so stereo width around 60-120 Hz was boosted by 2-5 dB instead
