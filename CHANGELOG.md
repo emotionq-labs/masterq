@@ -7,6 +7,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ## [Unreleased]
 
+## [0.2.4] - 2026-12-13
+
+### Fixed
+- Bass mono (`mono_below_hz`) did not make the low end mono. It split the signal with `x - lowpass(x)`, which is
+  not a high-pass for a non-linear-phase low-pass, so stereo width around 60-120 Hz was boosted by 2-5 dB instead
+  of removed. It now high-passes only the side signal (4th-order Butterworth at the cutoff): 80 Hz side drops
+  about 16 dB, 40 Hz about 38 dB, while mono bass and everything above the cutoff stay as they were. Audio
+  mastered with 0.2.3 or earlier has the old behaviour; re-master to get the corrected bass.
+
 ## [0.2.3] - 2026-12-13
 
 ### Added
