@@ -90,9 +90,17 @@ the GUI is not part of the prebuilt CLI archives. Each file has a matching `.sha
 
 The installers are **not code-signed or notarized** yet, so the OS warns about an unidentified developer:
 
-- **macOS:** open the `.dmg` and drag `masterq` to *Applications*. If macOS refuses to open it, go to
-  *System Settings → Privacy & Security* and click *Open Anyway* (or run
-  `xattr -dr com.apple.quarantine /Applications/masterq.app`).
+- **macOS:** open the `.dmg` and drag `masterq` to *Applications*. The first launch is blocked with
+  *"masterq.app" Not Opened — Apple could not verify "masterq.app" is free of malware*. This is Gatekeeper reacting to
+  the missing notarization; the file is not damaged (compare it with the `.sha256` if in doubt). Do **not** click
+  *Move to Trash*. Click *Done*, then either:
+  1. Open *System Settings → Privacy & Security*, scroll down to the message that `masterq.app` was blocked, click
+     *Open Anyway* and confirm with your password or Touch ID. The button only appears after the app has been blocked
+     once, and for about an hour afterwards. Control-click → *Open* no longer bypasses the check on recent macOS.
+  2. Or remove the quarantine flag from a terminal, then open the app normally:
+     `xattr -dr com.apple.quarantine /Applications/masterq.app`
+
+  You only need to do this once per downloaded copy.
 - **Windows:** SmartScreen shows "Windows protected your PC". Click *More info → Run anyway*.
 - **Linux:** `chmod +x masterq-gui-*.AppImage && ./masterq-gui-*.AppImage`, or `sudo apt install ./masterq-gui-*.deb`.
   Built on Ubuntu 22.04; it needs WebKitGTK 4.1 (`libwebkit2gtk-4.1-0`).
