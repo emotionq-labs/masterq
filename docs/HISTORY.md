@@ -98,7 +98,8 @@ balanced (-12) and loud (-10). Recommendations are heuristics, not a trained mod
 - **Verified:** CI (fmt, clippy `-D warnings`, tests) on Linux, macOS and Windows; installer files build on all three OSes
   with correct file types and checksums; the macOS universal `.dmg` has both architectures and a valid ad-hoc signature and
   the app launches; the owner saw the Gatekeeper dialog on a downloaded build and the documented workaround applies.
-- **GUI theme:** checked in a browser with a mocked Tauri API; the native title bar following the choice is not verified.
+- **GUI theme:** checked in a browser with a mocked Tauri API; the owner confirmed it works in the macOS app. It has not
+  been checked on Windows or Linux.
 - **Not verified:** installing and launching the Windows and Linux installers on real machines; the Windows SmartScreen
   dialog; the look of the app icon in each OS shell. See R10 in the roadmap.
 

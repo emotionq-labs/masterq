@@ -95,7 +95,8 @@ MP3), `preset`(YAML), `pipeline`(트랙·앨범 마스터링), `analysis`(분석
 
 - **검증함:** Linux·macOS·Windows의 CI(fmt, clippy `-D warnings`, 테스트), 3개 OS 설치 파일 빌드의 파일 형식과 체크섬, macOS universal
   `.dmg`의 두 아키텍처·유효한 ad-hoc 서명·앱 실행, 소유자가 내려받은 빌드에서 본 Gatekeeper 창과 문서화한 해결 방법.
-- **GUI 테마:** Tauri API를 mock한 브라우저에서 확인했습니다. 창 제목 표시줄이 선택을 따르는지는 검증하지 못했습니다.
+- **GUI 테마:** Tauri API를 mock한 브라우저에서 확인했고, macOS 앱에서의 동작은 소유자가 확인했습니다. Windows와 Linux에서는
+  확인하지 않았습니다.
 - **검증하지 못함:** 실제 기기에서 Windows·Linux 설치 파일을 설치해 실행하는 것, Windows SmartScreen 창, OS별 셸에서 앱 아이콘이
   어떻게 보이는지. 로드맵 R10을 보세요.
 
