@@ -7,6 +7,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-14
+
 ### Added
 - The desktop app has a theme setting in the header: **System** (follows the OS, the default), **Light** or **Dark**.
   The choice is remembered and also applied to the window title bar where the platform supports it.
