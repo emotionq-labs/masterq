@@ -2,8 +2,8 @@
 
 **English** · [한국어](HISTORY.ko.md)
 
-What has been built so far, why it was built that way, and what is non-obvious. Status as of **2026-12-13**: latest
-release `v0.3.0`; `v0.3.1` (MasterQ branding, new icon and logo) is in review. The exact per-version change list is in
+What has been built so far, why it was built that way, and what is non-obvious. Status as of **2026-12-14**: latest
+release `v0.4.0` (GUI theme setting and header logo). The exact per-version change list is in
 [CHANGELOG.md](../CHANGELOG.md); what comes next is in [ROADMAP.md](ROADMAP.md).
 
 ## What MasterQ is
@@ -53,7 +53,8 @@ balanced (-12) and loud (-10). Recommendations are heuristics, not a trained mod
 | 0.2.3 | 2026-12-13 | `track --dry-run`; `gain_applied_db` includes the safety trim. |
 | 0.2.4 | 2026-12-13 | Bass-mono fixed (it did not make the low end mono); synthetic-signal golden regression tests. |
 | 0.3.0 | 2026-12-13 | GUI installers published with every release: macOS universal `.dmg`, Windows NSIS + `.msi`, Linux `.AppImage` + `.deb`; Linux CLI built on Ubuntu 22.04 (glibc 2.35). |
-| 0.3.1 | in review | MasterQ branding, new app icon and README logo, `.deb` package renamed `master-q`, clearer macOS first-launch instructions. |
+| 0.3.1 | 2026-12-13 | MasterQ branding, new app icon and README logo, `.deb` package renamed `master-q`, clearer macOS first-launch instructions. |
+| 0.4.0 | 2026-12-14 | GUI theme setting (System / Light / Dark) and the MasterQ logo in the app header. |
 
 ## Decisions and why
 

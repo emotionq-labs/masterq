@@ -2,8 +2,8 @@
 
 [English](HISTORY.md) · **한국어**
 
-지금까지 만든 것, 그렇게 만든 이유, 코드만 봐서는 알기 어려운 점을 정리합니다. **2026-12-13** 기준: 최신 릴리스
-`v0.3.0`, `v0.3.1`(MasterQ 표기, 새 아이콘과 로고)은 리뷰 중입니다. 버전별 정확한 변경 목록은
+지금까지 만든 것, 그렇게 만든 이유, 코드만 봐서는 알기 어려운 점을 정리합니다. **2026-12-14** 기준: 최신 릴리스
+`v0.4.0`(GUI 테마 설정과 앱 상단 로고). 버전별 정확한 변경 목록은
 [CHANGELOG.ko.md](../CHANGELOG.ko.md)에, 앞으로 할 일은 [ROADMAP.ko.md](ROADMAP.ko.md)에 있습니다.
 
 ## MasterQ란
@@ -51,7 +51,8 @@ MP3), `preset`(YAML), `pipeline`(트랙·앨범 마스터링), `analysis`(분석
 | 0.2.3 | 2026-12-13 | `track --dry-run`, `gain_applied_db`에 safety trim 반영. |
 | 0.2.4 | 2026-12-13 | bass-mono 수정(저역이 모노가 되지 않았음), 합성 신호 골든 회귀 테스트. |
 | 0.3.0 | 2026-12-13 | 릴리스마다 GUI 설치 파일 배포: macOS universal `.dmg`, Windows NSIS + `.msi`, Linux `.AppImage` + `.deb`. Linux CLI를 Ubuntu 22.04(glibc 2.35)에서 빌드. |
-| 0.3.1 | 리뷰 중 | MasterQ 표기, 새 앱 아이콘과 README 로고, `.deb` 패키지 이름 `master-q`, macOS 첫 실행 안내 보강. |
+| 0.3.1 | 2026-12-13 | MasterQ 표기, 새 앱 아이콘과 README 로고, `.deb` 패키지 이름 `master-q`, macOS 첫 실행 안내 보강. |
+| 0.4.0 | 2026-12-14 | GUI 테마 설정(System / Light / Dark)과 앱 상단 MasterQ 로고. |
 
 ## 결정과 이유
 
