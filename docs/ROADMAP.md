@@ -77,6 +77,21 @@ promised for a specific version. When you finish one, move it to `HISTORY.md` (a
 - **Do:** a subcommand that finds an installed MasterQ app (or a local build) and opens it, and otherwise prints the
   download URL. It must not make the CLI depend on Tauri or WebKit.
 
+### R13. GUI: install the `masterq` CLI from the app
+- **Why:** people who install the desktop app do not get the command. They have to find the CLI archive on the release
+  page, check it, unpack it and set up `PATH` themselves.
+- **How:** ship the CLI of the same version inside the app (Tauri `bundle.externalBin`), so installing works offline and
+  the versions cannot drift; add an *Install command line tool* action that reports where it installed. macOS and Linux:
+  put `masterq` in a user-writable directory such as `~/.local/bin`, and say so when that directory is not on `PATH`
+  (`/usr/local/bin` needs administrator rights). Windows: copy to a per-user folder and add it to the user `PATH`.
+  Copy rather than link from an AppImage, whose mount path changes on every run.
+- **Watch out:** never overwrite a `masterq` the app did not install (Homebrew, a manual copy) without asking; keep the
+  `mp3` feature out of the bundled binary; the extra binary must be signed with the macOS bundle (see R1); `release.yml`
+  has to build the CLI before the installers, including both architectures for the universal `.dmg`.
+- **Done when:** on a clean macOS, Windows and Linux machine a user can install the CLI from the app, run
+  `masterq --version` in a new terminal and get the app's version, update it after upgrading the app, and remove it again;
+  both READMEs describe it.
+
 ### R9. Album-level extras
 - Ideas, not yet requested: a loudness/true-peak summary export for distributors, reference-track matching, a watch mode
   for batch folders. Confirm with the owner before building any of them.
