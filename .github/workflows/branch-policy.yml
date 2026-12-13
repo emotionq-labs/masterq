@@ -1,10 +1,11 @@
 # Git flow: which head branch may open a pull request into which base branch (see CONTRIBUTING.md).
-# pull_request_target runs the copy of this file on the default branch, so a pull request cannot change the rule
-# it is checked against. It checks out no code and needs no token permissions.
+# It uses pull_request, because GitHub blocks pull_request_target on public repositories by default. The copy of this
+# file in the pull request is the one that runs, so review any change to it. It checks out no code and needs no token
+# permissions.
 name: branch-policy
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, synchronize, edited]
     branches: [main, develop]
 
