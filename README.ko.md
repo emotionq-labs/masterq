@@ -74,8 +74,26 @@ CLI, 코어, 그리고 첫 데스크톱 GUI(Tauri, `crates/masterq-gui`)가 구�
 cargo run -p masterq-gui --release     # 소스에서 실행
 ```
 
-Linux에서는 먼저 WebKitGTK 개발 패키지가 필요합니다([Tauri 사전 요구 사항](https://v2.tauri.app/start/prerequisites/#linux) 참고).
-설치 파일(`.dmg` / `.msi` / `.AppImage`)은 아직 배포하지 않으며, GUI는 빌드된 CLI 아카이브에 포함되지 않습니다.
+### GUI 설치
+
+설치 파일은 [GitHub Release](https://github.com/emotionq-labs/masterq/releases)에 첨부됩니다(0.3.0부터).
+GUI는 빌드된 CLI 아카이브에 포함되지 않으며, 파일마다 `.sha256`이 함께 있습니다.
+
+| 플랫폼 | 파일 |
+|---|---|
+| macOS (Apple Silicon + Intel) | `masterq-gui-vX.Y.Z-universal-apple-darwin.dmg` |
+| Windows x86_64 | `masterq-gui-vX.Y.Z-x86_64-pc-windows-msvc-setup.exe` 또는 `.msi` |
+| Linux x86_64 | `masterq-gui-vX.Y.Z-x86_64-unknown-linux-gnu.AppImage` 또는 `.deb` |
+
+설치 파일은 아직 **코드 서명·공증이 되어 있지 않아** 운영체제가 확인되지 않은 개발자 경고를 띄웁니다.
+
+- **macOS:** `.dmg`를 열어 `masterq`를 *응용 프로그램*으로 끌어다 놓습니다. 실행이 막히면 *시스템 설정 → 개인정보 보호 및
+  보안*에서 *그래도 열기*를 누르거나 `xattr -dr com.apple.quarantine /Applications/masterq.app`을 실행합니다.
+- **Windows:** SmartScreen이 "Windows의 PC 보호"를 띄우면 *추가 정보 → 실행*을 누릅니다.
+- **Linux:** `chmod +x masterq-gui-*.AppImage && ./masterq-gui-*.AppImage` 또는 `sudo apt install ./masterq-gui-*.deb`.
+  Ubuntu 22.04에서 빌드했으며 WebKitGTK 4.1(`libwebkit2gtk-4.1-0`)이 필요합니다.
+
+Linux에서 GUI를 소스로 빌드하려면 먼저 WebKitGTK 개발 패키지가 필요합니다([Tauri 사전 요구 사항](https://v2.tauri.app/start/prerequisites/#linux) 참고).
 
 ## 라이선스
 

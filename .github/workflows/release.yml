@@ -2,6 +2,13 @@ name: release
 on:
   push:
     tags: ["v*"]
+  # Build (but never publish) the installers when the packaging itself changes, so a broken bundle
+  # step is found in a pull request instead of after a tag has been pushed.
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - .github/scripts/package-gui.sh
+      - crates/masterq-gui/tauri.conf.json
 
 permissions:
   contents: write
@@ -14,18 +21,27 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-latest, targets: x86_64-unknown-linux-gnu, archive: tar.gz }
-          - { os: macos-15, targets: "aarch64-apple-darwin,x86_64-apple-darwin", archive: tar.gz }
-          - { os: windows-latest, targets: x86_64-pc-windows-msvc, archive: zip }
+          # Linux builds on the oldest runner that ships WebKitGTK 4.1 (needed by the Tauri GUI): binaries
+          # link against the glibc of the build machine, so a newer runner would exclude older distros.
+          - { os: ubuntu-22.04, targets: x86_64-unknown-linux-gnu, archive: tar.gz, gui: linux, gui_bundles: "appimage,deb" }
+          - { os: macos-15, targets: "aarch64-apple-darwin,x86_64-apple-darwin", archive: tar.gz, gui: macos, gui_bundles: dmg }
+          - { os: windows-latest, targets: x86_64-pc-windows-msvc, archive: zip, gui: windows, gui_bundles: "nsis,msi" }
     runs-on: ${{ matrix.os }}
     env:
       TARGETS: ${{ matrix.targets }}
       ARCHIVE: ${{ matrix.archive }}
+      TAURI_CLI_VERSION: 2.13.1
     steps:
       - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.targets }}
+      - name: Resolve release name
+        shell: bash
+        run: |
+          # Pull-request runs have no tag (GITHUB_REF_NAME would be "26/merge"), so name the files after the crate version.
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then tag="$GITHUB_REF_NAME"; else tag="v$(grep -m1 '^version' Cargo.toml | sed 's/.*"\(.*\)".*/\1/')"; fi
+          echo "RELEASE_TAG=$tag" >> "$GITHUB_ENV"
       - name: Build
         shell: bash
         run: |
@@ -38,7 +54,7 @@ jobs:
           exe=masterq
           [ "$ARCHIVE" = "zip" ] && exe=masterq.exe
           for target in ${TARGETS//,/ }; do
-            name="masterq-${GITHUB_REF_NAME}-${target}"
+            name="masterq-${RELEASE_TAG}-${target}"
             mkdir "$name"
             cp "target/$target/release/$exe" LICENSE-MIT LICENSE-APACHE README.md "$name/"
             if [ "$ARCHIVE" = "zip" ]; then
@@ -57,8 +73,67 @@ jobs:
             masterq-*.zip
             masterq-*.sha256
 
+      # --- Desktop GUI installers (Tauri) ------------------------------------------------------------
+      # Unsigned: there is no Apple Developer ID / Windows certificate. These steps may fail without
+      # blocking the CLI release; the pull-request run of this workflow is what guards them.
+      - name: Install Linux GUI dependencies
+        if: matrix.gui == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential libxdo-dev libssl-dev \
+            libayatana-appindicator3-dev librsvg2-dev patchelf xdg-utils
+      - name: Cache tauri-cli
+        id: tauri-cli-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cargo/bin/cargo-tauri${{ runner.os == 'Windows' && '.exe' || '' }}
+          key: tauri-cli-${{ env.TAURI_CLI_VERSION }}-${{ runner.os }}-${{ runner.arch }}
+      - name: Install tauri-cli
+        if: steps.tauri-cli-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        shell: bash # Windows defaults to PowerShell, which does not expand $TAURI_CLI_VERSION
+        run: cargo install tauri-cli --version "$TAURI_CLI_VERSION" --locked
+      - name: Build GUI installers
+        id: gui
+        continue-on-error: true
+        shell: bash
+        working-directory: crates/masterq-gui
+        run: |
+          if [ "${{ matrix.gui }}" = "macos" ]; then
+            # one universal (Intel + Apple Silicon) dmg; the target is set explicitly so the output path is fixed
+            cargo tauri build --target universal-apple-darwin --bundles "${{ matrix.gui_bundles }}"
+          else
+            bundles="${{ matrix.gui_bundles }}"
+            # MSI cannot carry a pre-release version (1.0.0-rc.1), so only stable tags get one.
+            case "${GITHUB_REF_NAME}" in v*-*) bundles="${bundles/,msi/}" ;; esac
+            cargo tauri build --bundles "$bundles"
+          fi
+      - name: Package GUI installers
+        id: gui-package
+        if: steps.gui.outcome == 'success'
+        continue-on-error: true
+        shell: bash
+        run: |
+          .github/scripts/package-gui.sh "$RELEASE_TAG" "${{ matrix.gui }}"
+      - name: Report GUI installer status
+        if: always()
+        shell: bash
+        run: |
+          if [ "${{ steps.gui-package.outcome }}" = "success" ]; then
+            echo "GUI installers built for ${{ matrix.gui }}"
+          else
+            echo "::warning::GUI installers were NOT built for ${{ matrix.gui }} (the CLI archives are unaffected)"
+          fi
+      - uses: actions/upload-artifact@v6
+        if: steps.gui-package.outcome == 'success'
+        with:
+          name: masterq-gui-${{ matrix.os }}
+          path: gui-dist/*
+
   release:
     needs: build
+    # Pull-request runs only prove that everything builds; nothing is published.
+    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5

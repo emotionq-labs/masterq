@@ -77,9 +77,28 @@ Waveform view and loudness-matched A/B listening are not implemented yet.
 cargo run -p masterq-gui --release     # run from source
 ```
 
-On Linux you need the WebKitGTK development packages first (see the
-[Tauri prerequisites](https://v2.tauri.app/start/prerequisites/#linux)). Installers (`.dmg` / `.msi` / `.AppImage`)
-are not published yet; the GUI is not part of the prebuilt CLI archives.
+### Install the GUI
+
+Installers are attached to each [GitHub Release](https://github.com/emotionq-labs/masterq/releases) (from 0.3.0);
+the GUI is not part of the prebuilt CLI archives. Each file has a matching `.sha256`.
+
+| Platform | File |
+|---|---|
+| macOS (Apple Silicon + Intel) | `masterq-gui-vX.Y.Z-universal-apple-darwin.dmg` |
+| Windows x86_64 | `masterq-gui-vX.Y.Z-x86_64-pc-windows-msvc-setup.exe` or `.msi` |
+| Linux x86_64 | `masterq-gui-vX.Y.Z-x86_64-unknown-linux-gnu.AppImage` or `.deb` |
+
+The installers are **not code-signed or notarized** yet, so the OS warns about an unidentified developer:
+
+- **macOS:** open the `.dmg` and drag `masterq` to *Applications*. If macOS refuses to open it, go to
+  *System Settings → Privacy & Security* and click *Open Anyway* (or run
+  `xattr -dr com.apple.quarantine /Applications/masterq.app`).
+- **Windows:** SmartScreen shows "Windows protected your PC". Click *More info → Run anyway*.
+- **Linux:** `chmod +x masterq-gui-*.AppImage && ./masterq-gui-*.AppImage`, or `sudo apt install ./masterq-gui-*.deb`.
+  Built on Ubuntu 22.04; it needs WebKitGTK 4.1 (`libwebkit2gtk-4.1-0`).
+
+To build the GUI from source on Linux you need the WebKitGTK development packages first (see the
+[Tauri prerequisites](https://v2.tauri.app/start/prerequisites/#linux)).
 
 ## License
 
