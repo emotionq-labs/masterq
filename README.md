@@ -71,6 +71,7 @@ CLI, core and a first desktop GUI (Tauri, `crates/masterq-gui`) are implemented.
 The desktop app drives the same core as the CLI: drop a file or an album folder (or use the open buttons), review the
 analysis, get a recommendation or pick a preset, tweak the settings, and master with a progress bar. Originals are never
 modified; output goes to `mastered/` next to the input (or a folder you choose, never the input folder itself).
+The header has a theme setting: **System** (follows the OS, the default), **Light** or **Dark**.
 Waveform view and loudness-matched A/B listening are not implemented yet.
 
 ```bash

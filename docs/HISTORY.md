@@ -61,6 +61,10 @@ balanced (-12) and loud (-10). Recommendations are heuristics, not a trained mod
 - **LAME stays out of default builds.** MP3 needs LAME (LGPL-3.0); it is behind the opt-in `mp3` feature and excluded from
   release binaries and from the GUI. Do not add dependencies with incompatible licences to the default build.
 - **Tauri with a static frontend.** No Node toolchain or bundler to maintain; the CSP is `default-src 'self'`.
+- **GUI theme is resolved in JavaScript.** `ui/theme.js` puts the effective `light`/`dark` value on `<html data-theme>`, so
+  the CSS and the logo never use `prefers-color-scheme` (a manual choice must beat the OS). It is a separate file loaded in
+  `<head>` because the CSP forbids inline scripts and the first paint must already be themed. The choice lives in
+  `localStorage`; the native title bar is set with the window `setTheme` API.
 - **Non-destructive by default.** Output goes to `mastered/`; the GUI refuses an output folder equal to the input folder.
 - **Unsigned distribution (for now).** There is no Apple Developer ID or Windows certificate. The macOS bundle is
   **ad-hoc signed** (`signingIdentity: "-"`): without it the bundle was only linker-signed, `codesign --verify` failed and
@@ -94,6 +98,8 @@ balanced (-12) and loud (-10). Recommendations are heuristics, not a trained mod
 - **Verified:** CI (fmt, clippy `-D warnings`, tests) on Linux, macOS and Windows; installer files build on all three OSes
   with correct file types and checksums; the macOS universal `.dmg` has both architectures and a valid ad-hoc signature and
   the app launches; the owner saw the Gatekeeper dialog on a downloaded build and the documented workaround applies.
+- **GUI theme:** checked in a browser with a mocked Tauri API; the owner confirmed it works in the macOS app. It has not
+  been checked on Windows or Linux.
 - **Not verified:** installing and launching the Windows and Linux installers on real machines; the Windows SmartScreen
   dialog; the look of the app icon in each OS shell. See R10 in the roadmap.
 
@@ -103,5 +109,7 @@ balanced (-12) and loud (-10). Recommendations are heuristics, not a trained mod
   `.github/scripts/package-gui.sh` collects and checksums the installers.
 - `crates/masterq-gui/tauri.conf.json` (product name, bundle targets, icons), `icons/` (generated from `assets/AppIcon.png`
   with `cargo tauri icon`; the CLI is pinned as `TAURI_CLI_VERSION` in `release.yml`).
+- `ui/logo.png` and `ui/logo-dark.png` (the header logo) are cropped, 96 px high copies of `assets/AppLogo.png`; the dark
+  one recolors the wordmark to the dark-theme text color. Regenerate both when the logo changes.
 - `assets/` holds the icon and logo sources. `docs/` is documentation only and is not part of any build, installer,
   crate or GitHub source archive.

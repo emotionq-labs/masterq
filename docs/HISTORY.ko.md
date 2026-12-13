@@ -59,6 +59,10 @@ MP3), `preset`(YAML), `pipeline`(트랙·앨범 마스터링), `analysis`(분석
 - **LAME은 기본 빌드에서 제외.** MP3에는 LAME(LGPL-3.0)이 필요해서 opt-in `mp3` feature 뒤에 두고 릴리스 바이너리와 GUI에서는 뺍니다.
   호환되지 않는 라이선스의 의존성을 기본 빌드에 넣지 않습니다.
 - **정적 프런트엔드의 Tauri.** 유지할 Node 도구 체인이나 번들러가 없고, CSP는 `default-src 'self'`입니다.
+- **GUI 테마는 JavaScript에서 결정.** `ui/theme.js`가 실제 적용할 `light`/`dark` 값을 `<html data-theme>`에 넣으므로, CSS와 로고는
+  `prefers-color-scheme`를 쓰지 않습니다(직접 고른 값이 OS 설정보다 우선해야 합니다). CSP가 inline script를 막고 첫 화면부터 테마가
+  적용되어야 해서 별도 파일로 만들어 `<head>`에서 불러옵니다. 선택은 `localStorage`에 저장하고, 창 제목 표시줄은 창의 `setTheme` API로
+  맞춥니다.
 - **기본은 비파괴.** 출력은 `mastered/`로 가고, GUI는 출력 폴더가 입력 폴더와 같으면 거부합니다.
 - **(당분간) 무서명 배포.** Apple Developer ID와 Windows 인증서가 없습니다. macOS 번들은 **ad-hoc 서명**(`signingIdentity: "-"`)입니다.
   이것이 없으면 번들이 링커 서명뿐이라 `codesign --verify`가 실패하고 Apple Silicon이 앱을 손상된 것으로 보고할 수 있었습니다.
@@ -91,6 +95,8 @@ MP3), `preset`(YAML), `pipeline`(트랙·앨범 마스터링), `analysis`(분석
 
 - **검증함:** Linux·macOS·Windows의 CI(fmt, clippy `-D warnings`, 테스트), 3개 OS 설치 파일 빌드의 파일 형식과 체크섬, macOS universal
   `.dmg`의 두 아키텍처·유효한 ad-hoc 서명·앱 실행, 소유자가 내려받은 빌드에서 본 Gatekeeper 창과 문서화한 해결 방법.
+- **GUI 테마:** Tauri API를 mock한 브라우저에서 확인했고, macOS 앱에서의 동작은 소유자가 확인했습니다. Windows와 Linux에서는
+  확인하지 않았습니다.
 - **검증하지 못함:** 실제 기기에서 Windows·Linux 설치 파일을 설치해 실행하는 것, Windows SmartScreen 창, OS별 셸에서 앱 아이콘이
   어떻게 보이는지. 로드맵 R10을 보세요.
 
@@ -100,4 +106,6 @@ MP3), `preset`(YAML), `pipeline`(트랙·앨범 마스터링), `analysis`(분석
   설치 파일을 모아 체크섬을 만듭니다.
 - `crates/masterq-gui/tauri.conf.json`(제품 이름, 번들 대상, 아이콘), `icons/`(`assets/AppIcon.png`에서 `cargo tauri icon`으로 생성,
   CLI 버전은 `release.yml`의 `TAURI_CLI_VERSION`으로 고정).
+- `ui/logo.png`, `ui/logo-dark.png`(앱 상단 로고)는 `assets/AppLogo.png`를 잘라 높이 96px로 만든 사본입니다. dark용은
+  글자를 dark theme 글자색으로 바꾼 것입니다. 로고가 바뀌면 둘 다 다시 만듭니다.
 - `assets/`에는 아이콘과 로고 원본이 있습니다. `docs/`는 문서 전용이며 어떤 빌드·설치 파일·crate·GitHub 소스 아카이브에도 들어가지 않습니다.

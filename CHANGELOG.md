@@ -7,6 +7,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ## [Unreleased]
 
+### Added
+- The desktop app has a theme setting in the header: **System** (follows the OS, the default), **Light** or **Dark**.
+  The choice is remembered and also applied to the window title bar where the platform supports it.
+
+### Changed
+- The desktop app header now shows the MasterQ logo (icon and wordmark), with light lettering in dark mode.
+
 ## [0.3.1] - 2026-12-13
 
 ### Changed
