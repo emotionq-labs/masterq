@@ -7,6 +7,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-13
+
+### Added
+- Desktop GUI installers are now published with each release, unsigned: a universal macOS `.dmg`, a Windows
+  NSIS `-setup.exe` and `.msi`, and a Linux `.AppImage` and `.deb`, each with a `.sha256`. The release workflow also
+  builds them in pull requests that touch it (without publishing), so a broken installer build is caught before a tag.
+
+### Changed
+- The Linux CLI archive is now built on Ubuntu 22.04 instead of the latest runner, so it runs on older distributions
+  (glibc 2.35 instead of 2.39).
+- The macOS GUI bundle is ad-hoc signed, so its code signature is valid and sealed (it was only linker-signed before).
+
 ## [0.2.4] - 2026-12-13
 
 ### Fixed
