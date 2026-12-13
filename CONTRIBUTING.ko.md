@@ -1,8 +1,8 @@
-# masterq 기여 가이드
+# MasterQ 기여 가이드
 
 [English](CONTRIBUTING.md) · **한국어**
 
-masterq는 **Git flow**와 **Semantic Versioning**을 따릅니다.
+MasterQ는 **Git flow**와 **Semantic Versioning**을 따릅니다.
 
 ## 브랜치
 
