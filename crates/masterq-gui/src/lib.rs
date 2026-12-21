@@ -3,7 +3,7 @@
 pub mod ops;
 
 use masterq_core::Preset;
-use ops::{Capabilities, MasterRequest, MasterResult, Recommended};
+use ops::{Capabilities, Loaded, MasterRequest, MasterResult};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use tauri::{AppHandle, Emitter};
@@ -30,15 +30,8 @@ fn capabilities() -> Capabilities {
 }
 
 #[tauri::command]
-async fn analyze(path: PathBuf) -> Result<Vec<masterq_core::Analysis>, String> {
-    tauri::async_runtime::spawn_blocking(move || ops::analyze_path(&path))
-        .await
-        .map_err(|e| e.to_string())?
-}
-
-#[tauri::command]
-async fn recommend(path: PathBuf, goal: String) -> Result<Recommended, String> {
-    tauri::async_runtime::spawn_blocking(move || ops::recommend_path(&path, &goal))
+async fn load(path: PathBuf) -> Result<Loaded, String> {
+    tauri::async_runtime::spawn_blocking(move || ops::load_path(&path))
         .await
         .map_err(|e| e.to_string())?
 }
@@ -71,12 +64,7 @@ async fn master(app: AppHandle, args: MasterArgs) -> Result<MasterResult, String
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![
-            capabilities,
-            analyze,
-            recommend,
-            master
-        ])
+        .invoke_handler(tauri::generate_handler![capabilities, load, master])
         .run(tauri::generate_context!())
         .expect("error while running MasterQ");
 }

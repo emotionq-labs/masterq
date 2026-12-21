@@ -41,9 +41,17 @@
     </section>
 
     <section id="settings-box" hidden>
-      <h2>Settings</h2>
-      <div class="row wrap">
-        <label>Preset <select id="preset"></select></label>
+      <div class="settings-head">
+        <h2>Settings</h2>
+        <div class="modes" role="radiogroup" aria-label="Mode">
+          <label><input type="radio" name="mode" value="auto" checked /><span>Auto</span></label>
+          <label><input type="radio" name="mode" value="advanced" /><span>Advanced</span></label>
+        </div>
+      </div>
+      <p id="mode-hint" class="muted"></p>
+
+      <div class="row wrap end">
+        <label id="preset-field">Preset <select id="preset"></select></label>
         <label>Goal
           <select id="goal">
             <option value="streaming">streaming (−14 LUFS)</option>
@@ -51,12 +59,16 @@
             <option value="loud">loud (−10 LUFS)</option>
           </select>
         </label>
-        <button id="recommend">Recommend from analysis</button>
+        <button id="recommend">Use recommendation</button>
+        <button id="reset">Undo my changes</button>
       </div>
+      <p id="auto-summary" class="summary"></p>
       <ul id="reasons" class="reasons"></ul>
 
-      <div class="grid" id="fields"></div>
+      <div id="fields"></div>
 
+      <h3>Output</h3>
+      <div class="grid" id="output-fields"></div>
       <div class="row wrap">
         <label class="check"><input type="checkbox" id="concat" /> Also write one continuous album file (folders only)</label>
         <label class="check"><input type="checkbox" id="dry-run" /> Dry run (measure only, write nothing)</label>

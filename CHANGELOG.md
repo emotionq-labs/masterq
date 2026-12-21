@@ -7,6 +7,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ## [Unreleased]
 
+### Added
+- The desktop app has two modes. **Auto** needs only a goal: the settings come from the analysis, and the app shows what it
+  will apply and why. **Advanced** exposes every mastering value with a slider and a number box, including ones the app
+  did not offer before: compressor attack and release, limiter look-ahead and release, and fades. It starts from the
+  recommendation or a preset, highlights the values you changed and can undo them. The mode is remembered.
+- The desktop app has a dither switch.
+
+### Changed
+- Desktop app: recommendations for all goals are computed when a file is loaded, so changing the goal no longer analyzes
+  the audio again. Format, bit depth and sample rate stay as chosen when you pick a preset, and the sample rate is now
+  picked from a list of standard rates. Advanced values outside a field's range are rejected with a message.
+
 ## [0.4.0] - 2026-12-14
 
 ### Added

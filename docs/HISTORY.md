@@ -25,7 +25,7 @@ Cargo workspace, edition 2021, licence `MIT OR Apache-2.0`.
 |---|---|
 | `masterq-core` | Library: audio I/O, measurement, DSP chain, presets, track/album pipelines, analysis and recommendation. |
 | `masterq-cli` | The `masterq` binary (clap): `track`, `album`, `analyze`, `recommend`, `preset`. |
-| `masterq-gui` | Tauri 2 desktop app. A static frontend in `ui/` (plain HTML/JS/CSS, no Node build) calls Rust commands (`capabilities`, `analyze`, `recommend`, `master`) that wrap the same core. |
+| `masterq-gui` | Tauri 2 desktop app. A static frontend in `ui/` (plain HTML/JS/CSS, no Node build) calls Rust commands (`capabilities`, `load`, `master`) that wrap the same core. |
 
 Core modules (`crates/masterq-core/src`): `audio` (decode with symphonia, WAV via hound), `measure` (EBU R128 through
 `ebur128`: integrated LUFS, LRA, true peak), `dsp` (biquads, bass-mono, compressor, look-ahead limiter), `resample`
@@ -66,6 +66,12 @@ balanced (-12) and loud (-10). Recommendations are heuristics, not a trained mod
   the CSS and the logo never use `prefers-color-scheme` (a manual choice must beat the OS). It is a separate file loaded in
   `<head>` because the CSP forbids inline scripts and the first paint must already be themed. The choice lives in
   `localStorage`; the native title bar is set with the window `setTheme` API.
+- **GUI modes: auto and advanced (unreleased).** Auto masters with the recommendation as is; advanced edits every DSP
+  value of the preset. An untouched advanced form follows the recommendation, so it is a starting point to fine-tune; once
+  edited it is kept when the mode or the file changes. `load` returns the analysis plus one recommendation per goal,
+  because decoding is slow and the rules are cheap. Delivery choices (format, bit depth, sample rate, dither) are shared
+  by both modes and never overwritten by a preset. Slider ranges live in `GROUPS` in `ui/app.js`; a new preset
+  field needs an entry there.
 - **Non-destructive by default.** Output goes to `mastered/`; the GUI refuses an output folder equal to the input folder.
 - **Unsigned distribution (for now).** There is no Apple Developer ID or Windows certificate. The macOS bundle is
   **ad-hoc signed** (`signingIdentity: "-"`): without it the bundle was only linker-signed, `codesign --verify` failed and
@@ -105,6 +111,8 @@ balanced (-12) and loud (-10). Recommendations are heuristics, not a trained mod
   the app launches; the owner saw the Gatekeeper dialog on a downloaded build and the documented workaround applies.
 - **GUI theme:** checked in a browser with a mocked Tauri API; the owner confirmed it works in the macOS app. It has not
   been checked on Windows or Linux.
+- **GUI auto/advanced modes:** checked in a browser with a mocked Tauri API, and `load` by a unit test; not yet checked in
+  the packaged app on any OS.
 - **Not verified:** installing and launching the Windows and Linux installers on real machines; the Windows SmartScreen
   dialog; the look of the app icon in each OS shell. See R10 in the roadmap.
 

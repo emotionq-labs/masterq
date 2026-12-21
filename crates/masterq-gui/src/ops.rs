@@ -60,23 +60,36 @@ pub fn analyze_path(path: &Path) -> Res<Vec<Analysis>> {
         .collect()
 }
 
+/// One recommendation per goal.
 #[derive(Serialize)]
-pub struct Recommended {
-    pub analysis: Vec<Analysis>,
-    pub recommendation: Recommendation,
+pub struct Recommendations {
+    pub streaming: Recommendation,
+    pub balanced: Recommendation,
+    pub loud: Recommendation,
 }
 
-pub fn recommend_path(path: &Path, goal: &str) -> Res<Recommended> {
-    let goal = Goal::parse(goal).ok_or_else(|| format!("unknown goal '{goal}'"))?;
+#[derive(Serialize)]
+pub struct Loaded {
+    pub analysis: Vec<Analysis>,
+    pub recommendations: Recommendations,
+}
+
+/// Analyze a path and recommend settings for every goal. Decoding and measuring is the slow part
+/// and the rules are cheap, so switching the goal later needs no second pass over the audio.
+pub fn load_path(path: &Path) -> Res<Loaded> {
     let analysis = analyze_path(path)?;
-    let recommendation = if analysis.len() == 1 {
-        recommend(&analysis[0], goal)
-    } else {
-        recommend_album(&analysis, goal)
+    let rec = |goal| match analysis.as_slice() {
+        [one] => recommend(one, goal),
+        many => recommend_album(many, goal),
     };
-    Ok(Recommended {
+    let recommendations = Recommendations {
+        streaming: rec(Goal::Streaming),
+        balanced: rec(Goal::Balanced),
+        loud: rec(Goal::Loud),
+    };
+    Ok(Loaded {
         analysis,
-        recommendation,
+        recommendations,
     })
 }
 
@@ -245,15 +258,29 @@ mod tests {
     }
 
     #[test]
-    fn analyze_and_recommend_a_file() {
+    fn load_analyzes_and_recommends_for_every_goal() {
         let d = tempfile::tempdir().unwrap();
         let f = d.path().join("a.wav");
         write_tone(&f, 44100, 0.2);
-        assert_eq!(analyze_path(&f).unwrap().len(), 1);
-        let r = recommend_path(&f, "balanced").unwrap();
-        assert!(!r.recommendation.reasons.is_empty());
-        assert!(recommend_path(&f, "nope").is_err());
-        assert!(analyze_path(&d.path().join("missing.wav")).is_err());
+        let l = load_path(&f).unwrap();
+        assert_eq!(l.analysis.len(), 1);
+        let r = &l.recommendations;
+        for (rec, goal) in [
+            (&r.streaming, Goal::Streaming),
+            (&r.balanced, Goal::Balanced),
+            (&r.loud, Goal::Loud),
+        ] {
+            rec.preset.validate().unwrap();
+            assert!(!rec.reasons.is_empty());
+            // A plain tone needs no limiting, so no goal is capped.
+            assert_eq!(rec.preset.target_lufs, goal.lufs());
+        }
+        assert!(load_path(&d.path().join("missing.wav")).is_err());
+
+        write_tone(&d.path().join("b.wav"), 44100, 0.1);
+        let album = load_path(d.path()).unwrap();
+        assert_eq!(album.analysis.len(), 2);
+        assert_eq!(album.recommendations.loud.preset.name, "recommended-album");
     }
 
     #[test]
