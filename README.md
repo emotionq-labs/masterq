@@ -23,9 +23,9 @@ verify it with the `.sha256` file, and put `masterq` on your `PATH`:
 
 ```bash
 # example: macOS Apple Silicon
-gh release download v0.4.0 -R emotionq-labs/masterq -p "*aarch64-apple-darwin.tar.gz*"
-shasum -a 256 -c masterq-v0.4.0-aarch64-apple-darwin.tar.gz.sha256
-tar xzf masterq-v0.4.0-aarch64-apple-darwin.tar.gz
+gh release download v0.5.0 -R emotionq-labs/masterq -p "*aarch64-apple-darwin.tar.gz*"
+shasum -a 256 -c masterq-v0.5.0-aarch64-apple-darwin.tar.gz.sha256
+tar xzf masterq-v0.5.0-aarch64-apple-darwin.tar.gz
 ```
 
 The binaries are not code-signed yet. If macOS blocks a browser-downloaded binary, run
@@ -89,7 +89,7 @@ cargo run -p masterq-gui --release     # run from source
 When it starts, the desktop app checks GitHub Releases for a new version and offers to install it; nothing is downloaded
 until you click *Install and restart*. Update files are signed and verified before they are installed. The check
 only requests a small file from GitHub, and you can turn it off at the bottom of the window. Versions up to 0.4.0 have no
-updater: install the next version by hand once. A `.deb` install asks for your administrator password.
+updater: install 0.5.0 or later by hand once. A `.deb` install asks for your administrator password.
 An app run from source does not check for updates.
 
 ### Install the GUI
