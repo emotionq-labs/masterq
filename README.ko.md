@@ -21,9 +21,9 @@ Rust로 만든 크로스플랫폼(macOS · Windows · Linux) 음원 마스터링
 
 ```bash
 # 예: macOS Apple Silicon
-gh release download v0.4.0 -R emotionq-labs/masterq -p "*aarch64-apple-darwin.tar.gz*"
-shasum -a 256 -c masterq-v0.4.0-aarch64-apple-darwin.tar.gz.sha256
-tar xzf masterq-v0.4.0-aarch64-apple-darwin.tar.gz
+gh release download v0.5.0 -R emotionq-labs/masterq -p "*aarch64-apple-darwin.tar.gz*"
+shasum -a 256 -c masterq-v0.5.0-aarch64-apple-darwin.tar.gz.sha256
+tar xzf masterq-v0.5.0-aarch64-apple-darwin.tar.gz
 ```
 
 바이너리는 아직 코드 서명되지 않았습니다. 브라우저로 받은 바이너리를 macOS가 막으면
@@ -86,7 +86,7 @@ cargo run -p masterq-gui --release     # 소스에서 실행
 
 데스크톱 앱은 시작할 때 GitHub Releases에서 새 버전을 확인하고 설치를 제안합니다. *Install and restart*를 누르기 전에는 아무것도
 내려받지 않습니다. 업데이트 파일은 서명되어 있고, 설치 전에 검증합니다. 확인할 때는 GitHub에서 작은 파일 하나만 요청하며, 창 아래쪽에서
-끌 수 있습니다. 0.4.0까지의 버전에는 업데이트 기능이 없으므로 다음 버전은 한 번 직접 설치해야 합니다. `.deb`로 설치했다면 관리자 암호를
+끌 수 있습니다. 0.4.0까지의 버전에는 업데이트 기능이 없으므로 0.5.0 이상을 한 번 직접 설치해야 합니다. `.deb`로 설치했다면 관리자 암호를
 묻습니다. 소스에서 실행한 앱은 업데이트를 확인하지 않습니다.
 
 ### GUI 설치

@@ -2,8 +2,8 @@
 
 **English** · [한국어](HISTORY.ko.md)
 
-What has been built so far, why it was built that way, and what is non-obvious. Status as of **2026-12-14**: latest
-release `v0.4.0` (GUI theme setting and header logo). The exact per-version change list is in
+What has been built so far, why it was built that way, and what is non-obvious. Status as of **2026-12-22**: latest
+release `v0.5.0` (GUI auto/advanced modes and in-app updates). The exact per-version change list is in
 [CHANGELOG.md](../CHANGELOG.md); what comes next is in [ROADMAP.md](ROADMAP.md).
 
 ## What MasterQ is
@@ -55,6 +55,7 @@ balanced (-12) and loud (-10). Recommendations are heuristics, not a trained mod
 | 0.3.0 | 2026-12-13 | GUI installers published with every release: macOS universal `.dmg`, Windows NSIS + `.msi`, Linux `.AppImage` + `.deb`; Linux CLI built on Ubuntu 22.04 (glibc 2.35). |
 | 0.3.1 | 2026-12-13 | MasterQ branding, new app icon and README logo, `.deb` package renamed `master-q`, clearer macOS first-launch instructions. |
 | 0.4.0 | 2026-12-14 | GUI theme setting (System / Light / Dark) and the MasterQ logo in the app header. |
+| 0.5.0 | 2026-12-22 | GUI auto and advanced modes with every mastering value adjustable, and signed in-app updates. |
 
 ## Decisions and why
 
@@ -66,13 +67,13 @@ balanced (-12) and loud (-10). Recommendations are heuristics, not a trained mod
   the CSS and the logo never use `prefers-color-scheme` (a manual choice must beat the OS). It is a separate file loaded in
   `<head>` because the CSP forbids inline scripts and the first paint must already be themed. The choice lives in
   `localStorage`; the native title bar is set with the window `setTheme` API.
-- **GUI modes: auto and advanced (unreleased).** Auto masters with the recommendation as is; advanced edits every DSP
+- **GUI modes: auto and advanced (0.5.0).** Auto masters with the recommendation as is; advanced edits every DSP
   value of the preset. An untouched advanced form follows the recommendation, so it is a starting point to fine-tune; once
   edited it is kept when the mode or the file changes. `load` returns the analysis plus one recommendation per goal,
   because decoding is slow and the rules are cheap. Delivery choices (format, bit depth, sample rate, dither) are shared
   by both modes and never overwritten by a preset. Slider ranges live in `GROUPS` in `ui/app.js`; a new preset
   field needs an entry there.
-- **In-app updates (unreleased).** `tauri-plugin-updater` reads `releases/latest/download/latest.json`; pre-releases are
+- **In-app updates (0.5.0).** `tauri-plugin-updater` reads `releases/latest/download/latest.json`; pre-releases are
   never "latest", so they are not offered. The user always confirms the install, and it is blocked while a run is active. The
   updater has its own signing key, separate from OS code signing, so it works without an Apple or Windows certificate.
   **Losing the private key means installed apps can never be updated again**; keep a backup outside GitHub.

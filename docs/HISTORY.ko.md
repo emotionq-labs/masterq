@@ -2,8 +2,8 @@
 
 [English](HISTORY.md) · **한국어**
 
-지금까지 만든 것, 그렇게 만든 이유, 코드만 봐서는 알기 어려운 점을 정리합니다. **2026-12-14** 기준: 최신 릴리스
-`v0.4.0`(GUI 테마 설정과 앱 상단 로고). 버전별 정확한 변경 목록은
+지금까지 만든 것, 그렇게 만든 이유, 코드만 봐서는 알기 어려운 점을 정리합니다. **2026-12-22** 기준: 최신 릴리스
+`v0.5.0`(GUI auto/advanced 모드와 앱 내 업데이트). 버전별 정확한 변경 목록은
 [CHANGELOG.ko.md](../CHANGELOG.ko.md)에, 앞으로 할 일은 [ROADMAP.ko.md](ROADMAP.ko.md)에 있습니다.
 
 ## MasterQ란
@@ -53,6 +53,7 @@ MP3), `preset`(YAML), `pipeline`(트랙·앨범 마스터링), `analysis`(분석
 | 0.3.0 | 2026-12-13 | 릴리스마다 GUI 설치 파일 배포: macOS universal `.dmg`, Windows NSIS + `.msi`, Linux `.AppImage` + `.deb`. Linux CLI를 Ubuntu 22.04(glibc 2.35)에서 빌드. |
 | 0.3.1 | 2026-12-13 | MasterQ 표기, 새 앱 아이콘과 README 로고, `.deb` 패키지 이름 `master-q`, macOS 첫 실행 안내 보강. |
 | 0.4.0 | 2026-12-14 | GUI 테마 설정(System / Light / Dark)과 앱 상단 MasterQ 로고. |
+| 0.5.0 | 2026-12-22 | 모든 마스터링 값을 조절할 수 있는 GUI auto·advanced 모드, 서명된 앱 내 업데이트. |
 
 ## 결정과 이유
 
@@ -64,12 +65,12 @@ MP3), `preset`(YAML), `pipeline`(트랙·앨범 마스터링), `analysis`(분석
   `prefers-color-scheme`를 쓰지 않습니다(직접 고른 값이 OS 설정보다 우선해야 합니다). CSP가 inline script를 막고 첫 화면부터 테마가
   적용되어야 해서 별도 파일로 만들어 `<head>`에서 불러옵니다. 선택은 `localStorage`에 저장하고, 창 제목 표시줄은 창의 `setTheme` API로
   맞춥니다.
-- **GUI 모드: auto와 advanced(미출시).** auto는 추천값 그대로 마스터링하고, advanced는 프리셋의 모든 DSP 값을 편집합니다. 손대지
+- **GUI 모드: auto와 advanced(0.5.0).** auto는 추천값 그대로 마스터링하고, advanced는 프리셋의 모든 DSP 값을 편집합니다. 손대지
   않은 advanced 폼은 추천값을 따라가므로 미세 조정의 출발점이 되고, 한 번 편집하면 모드나 파일을 바꿔도 유지됩니다. 디코드는 느리고
   규칙 계산은 가벼워서 `load`가 분석 결과와 목표별 추천을 한꺼번에 돌려줍니다. 납품 설정(포맷, 비트 심도, 샘플레이트, 디더)은 두
   모드가 공유하며 프리셋이 덮어쓰지 않습니다. 슬라이더 범위는 `ui/app.js`의 `GROUPS`에 있고, 프리셋에 새 필드를 추가하면
   여기에도 넣어야 합니다.
-- **앱 내 업데이트(미출시).** `tauri-plugin-updater`가 `releases/latest/download/latest.json`을 읽습니다. pre-release는 "latest"가 되지
+- **앱 내 업데이트(0.5.0).** `tauri-plugin-updater`가 `releases/latest/download/latest.json`을 읽습니다. pre-release는 "latest"가 되지
   않으므로 제안되지 않습니다. 설치는 항상 사용자가 확인하고, 마스터링 중에는 막힙니다. 업데이트 서명 키는 OS 코드 서명과 별개라서 Apple·
   Windows 인증서 없이도 동작합니다. **개인 키를 잃으면 이미 설치된 앱을 다시는 업데이트할 수 없으므로** GitHub 밖에 백업해 두세요.
   updater 플러그인은 설치된 앱에서만 등록합니다. macOS에서는 번들이 아닌 실행 파일이면 그 폴더를 통째로 교체하므로, `cargo run`에서

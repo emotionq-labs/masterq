@@ -2,7 +2,7 @@
 
 **English** · [한국어](ROADMAP.ko.md)
 
-Status as of **2026-12-14** (latest release `v0.4.0`). For what already exists and why it was built
+Status as of **2026-12-22** (latest release `v0.5.0`). For what already exists and why it was built
 this way, read [HISTORY.md](HISTORY.md) first. Items are ordered by priority inside each group; none of them is
 promised for a specific version. When you finish one, move it to `HISTORY.md` (as a release entry) and delete it here.
 
