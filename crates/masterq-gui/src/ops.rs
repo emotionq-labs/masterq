@@ -223,6 +223,18 @@ fn master_single(
     })
 }
 
+/// Whether `exe` sits inside a macOS application bundle (`<name>.app/Contents/MacOS/<exe>`).
+pub fn in_app_bundle(exe: &Path) -> bool {
+    exe.parent().is_some_and(|dir| {
+        dir.ends_with("Contents/MacOS")
+            && dir
+                .ancestors()
+                .nth(2)
+                .and_then(Path::extension)
+                .is_some_and(|ext| ext == "app")
+    })
+}
+
 fn same_dir(a: &Path, b: &Path) -> bool {
     match (std::fs::canonicalize(a), std::fs::canonicalize(b)) {
         (Ok(x), Ok(y)) => x == y,
@@ -255,6 +267,19 @@ mod tests {
         let c = capabilities();
         assert!(!c.mp3);
         assert!(c.presets.iter().any(|p| p.name == "streaming"));
+    }
+
+    #[test]
+    fn only_an_app_bundle_counts_as_installed() {
+        for (exe, want) in [
+            ("/Applications/MasterQ.app/Contents/MacOS/masterq-gui", true),
+            ("/repo/target/debug/masterq-gui", false),
+            ("/repo/target/release/masterq-gui", false),
+            ("/repo/Contents/MacOS/masterq-gui", false),
+            ("masterq-gui", false),
+        ] {
+            assert_eq!(in_app_bundle(Path::new(exe)), want, "{exe}");
+        }
     }
 
     #[test]

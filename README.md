@@ -90,6 +90,7 @@ When it starts, the desktop app checks GitHub Releases for a new version and off
 until you click *Install and restart*. Update files are signed and verified before they are installed. The check
 only requests a small file from GitHub, and you can turn it off at the bottom of the window. Versions up to 0.4.0 have no
 updater: install the next version by hand once. A `.deb` install asks for your administrator password.
+An app run from source does not check for updates.
 
 ### Install the GUI
 

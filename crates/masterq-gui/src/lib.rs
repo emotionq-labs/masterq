@@ -67,10 +67,24 @@ fn restart(app: AppHandle) {
     app.restart();
 }
 
+/// Only an installed app may replace itself. On macOS the updater replaces the folder of an unbundled
+/// executable, so an update under `cargo run` would wipe `target/debug`.
+fn is_installed() -> bool {
+    if cfg!(target_os = "macos") {
+        std::env::current_exe().is_ok_and(|exe| ops::in_app_bundle(&exe))
+    } else {
+        tauri::utils::platform::bundle_type().is_some()
+    }
+}
+
 pub fn run() {
-    tauri::Builder::default()
+    let mut builder = tauri::Builder::default();
+    if is_installed() {
+        // Without the plugin the frontend finds no `updater` API and hides the update controls.
+        builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+    }
+    builder
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
             capabilities,
             load,

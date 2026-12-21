@@ -76,6 +76,8 @@ balanced (-12) and loud (-10). Recommendations are heuristics, not a trained mod
   never "latest", so they are not offered. The user always confirms the install, and it is blocked while a run is active. The
   updater has its own signing key, separate from OS code signing, so it works without an Apple or Windows certificate.
   **Losing the private key means installed apps can never be updated again**; keep a backup outside GitHub.
+  Only an installed app gets the updater plugin: on macOS it replaces the folder of an unbundled executable, so
+  updating under `cargo run` would wipe `target/debug`.
   `requireSignedVersion` rejects an old signed file announced as a new version. The manifest has only installer-specific
   keys (`linux-x86_64-deb`, ...), because the generic key would offer an AppImage to a `.deb` install.
   `createUpdaterArtifacts` is in the separate `tauri.updater.conf.json`: in the main config it would make every build

@@ -72,6 +72,8 @@ MP3), `preset`(YAML), `pipeline`(트랙·앨범 마스터링), `analysis`(분석
 - **앱 내 업데이트(미출시).** `tauri-plugin-updater`가 `releases/latest/download/latest.json`을 읽습니다. pre-release는 "latest"가 되지
   않으므로 제안되지 않습니다. 설치는 항상 사용자가 확인하고, 마스터링 중에는 막힙니다. 업데이트 서명 키는 OS 코드 서명과 별개라서 Apple·
   Windows 인증서 없이도 동작합니다. **개인 키를 잃으면 이미 설치된 앱을 다시는 업데이트할 수 없으므로** GitHub 밖에 백업해 두세요.
+  updater 플러그인은 설치된 앱에서만 등록합니다. macOS에서는 번들이 아닌 실행 파일이면 그 폴더를 통째로 교체하므로, `cargo run`에서
+  업데이트하면 `target/debug`가 지워집니다.
   `requireSignedVersion`은 예전 서명 파일을 새 버전이라고 속이는 것을 거부합니다. 매니페스트에는 설치 형식별 키(`linux-x86_64-deb` 등)만
   넣습니다. 일반 키를 넣으면 `.deb` 설치본에 AppImage가 제안되기 때문입니다. `createUpdaterArtifacts`는 별도 파일
   `tauri.updater.conf.json`에 있습니다. 기본 설정에 두면 개인 키가 없는 모든 빌드가 실패합니다. 앱 버전은 이제 workspace

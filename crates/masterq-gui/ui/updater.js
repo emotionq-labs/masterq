@@ -5,6 +5,10 @@
   const KEY = "masterq.updateCheck";
   const RELEASES = "https://github.com/emotionq-labs/masterq/releases";
   const updater = window.__TAURI__.updater;
+  if (!updater) { // not an installed app (see is_installed in lib.rs)
+    $("update-settings").hidden = true;
+    return;
+  }
   let update = null;
 
   const status = (text) => { $("update-status").textContent = text; };
