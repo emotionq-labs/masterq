@@ -61,10 +61,22 @@ async fn master(app: AppHandle, args: MasterArgs) -> Result<MasterResult, String
     .map_err(|e| e.to_string())?
 }
 
+/// Start the version an update has just installed.
+#[tauri::command]
+fn restart(app: AppHandle) {
+    app.restart();
+}
+
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![capabilities, load, master])
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .invoke_handler(tauri::generate_handler![
+            capabilities,
+            load,
+            master,
+            restart
+        ])
         .run(tauri::generate_context!())
         .expect("error while running MasterQ");
 }

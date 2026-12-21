@@ -70,7 +70,7 @@ function showError(msg) {
 
 function setBusy(busy) {
   state.busy = busy;
-  for (const id of ["open-file", "open-folder", "run", "pick-out", "clear-out"]) $(id).disabled = busy;
+  for (const id of ["open-file", "open-folder", "run", "pick-out", "clear-out", "update-install", "update-check"]) $(id).disabled = busy;
 }
 
 function renderTable(table, head, rows) {

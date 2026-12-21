@@ -31,6 +31,11 @@ MasterQ는 **Git flow**와 **Semantic Versioning**을 따릅니다.
 3. 종료: `release/X.Y.Z`를 `main`에 병합(merge commit) → `main`에 `vX.Y.Z` 태그 → `main`을 `develop`에 다시 병합 → 릴리스 브랜치 삭제.
 4. 태그에서 GitHub Release를 만듭니다.
 
+데스크톱 앱은 릴리스 워크플로가 첨부하는 `latest.json`으로 업데이트를 찾습니다. 이를 만들려면 저장소 secret
+`TAURI_SIGNING_PRIVATE_KEY`가 필요합니다(`tauri.conf.json`의 `plugins.updater.pubkey`와 짝인 키이며, 키에 암호가 있으면
+`TAURI_SIGNING_PRIVATE_KEY_PASSWORD`도 필요합니다). 없어도 설치 파일은 만들어지지만, 이미 설치된 앱에는 새 릴리스가 제안되지 않습니다.
+게시한 뒤 `latest.json`이 첨부되었고 모든 플랫폼이 들어 있는지 확인하세요.
+
 ## 핫픽스
 
 `git checkout -b hotfix/X.Y.Z main` → 수정 → `main`에 병합 + 태그 → `develop`에 병합.

@@ -84,6 +84,13 @@ Waveform view and loudness-matched A/B listening are not implemented yet.
 cargo run -p masterq-gui --release     # run from source
 ```
 
+### Updates
+
+When it starts, the desktop app checks GitHub Releases for a new version and offers to install it; nothing is downloaded
+until you click *Install and restart*. Update files are signed and verified before they are installed. The check
+only requests a small file from GitHub, and you can turn it off at the bottom of the window. Versions up to 0.4.0 have no
+updater: install the next version by hand once. A `.deb` install asks for your administrator password.
+
 ### Install the GUI
 
 Installers are attached to each [GitHub Release](https://github.com/emotionq-labs/masterq/releases) (from 0.3.0);

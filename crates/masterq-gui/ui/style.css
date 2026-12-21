@@ -68,3 +68,7 @@ legend { padding: 0 6px; font-size: 13px; font-weight: 600; }
 .param label { grid-column: 1 / -1; }
 .param.changed label { color: var(--accent); font-weight: 600; }
 input[type=range] { width: 100%; margin: 0; accent-color: var(--accent); }
+.update { border-color: var(--accent); }
+.update .row { margin: 0 0 6px; }
+.update pre { max-height: 220px; overflow: auto; white-space: pre-wrap; font: inherit; }
+footer { max-width: 980px; margin: 0 auto; padding: 0 24px 24px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }

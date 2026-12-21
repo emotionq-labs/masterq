@@ -26,6 +26,16 @@
   </header>
 
   <main>
+    <section id="update-box" class="update" role="status" hidden>
+      <div class="row wrap">
+        <strong id="update-title"></strong>
+        <button id="update-install" class="primary">Install and restart</button>
+        <button id="update-later">Later</button>
+        <progress id="update-bar" hidden></progress>
+      </div>
+      <details><summary>What is new</summary><pre id="update-notes"></pre></details>
+    </section>
+
     <section id="drop" class="drop">
       <p id="drop-text">Drop an audio file or an album folder here</p>
       <div class="row">
@@ -98,6 +108,13 @@
     <p id="error" class="error" role="alert" hidden></p>
   </main>
 
+  <footer>
+    <label class="check"><input type="checkbox" id="update-auto" /> Check for updates when the app starts</label>
+    <button id="update-check">Check now</button>
+    <span id="update-status" class="muted" role="status"></span>
+  </footer>
+
   <script src="app.js"></script>
+  <script src="updater.js"></script>
 </body>
 </html>

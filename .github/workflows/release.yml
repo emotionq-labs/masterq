@@ -8,7 +8,9 @@ on:
     paths:
       - .github/workflows/release.yml
       - .github/scripts/package-gui.sh
+      - .github/scripts/updater-manifest.sh
       - crates/masterq-gui/tauri.conf.json
+      - crates/masterq-gui/tauri.updater.conf.json
 
 permissions:
   contents: write
@@ -24,7 +26,7 @@ jobs:
           # Linux builds on the oldest runner that ships WebKitGTK 4.1 (needed by the Tauri GUI): binaries
           # link against the glibc of the build machine, so a newer runner would exclude older distros.
           - { os: ubuntu-22.04, targets: x86_64-unknown-linux-gnu, archive: tar.gz, gui: linux, gui_bundles: "appimage,deb" }
-          - { os: macos-15, targets: "aarch64-apple-darwin,x86_64-apple-darwin", archive: tar.gz, gui: macos, gui_bundles: dmg }
+          - { os: macos-15, targets: "aarch64-apple-darwin,x86_64-apple-darwin", archive: tar.gz, gui: macos, gui_bundles: "app,dmg" }
           - { os: windows-latest, targets: x86_64-pc-windows-msvc, archive: zip, gui: windows, gui_bundles: "nsis,msi" }
     runs-on: ${{ matrix.os }}
     env:
@@ -98,15 +100,25 @@ jobs:
         continue-on-error: true
         shell: bash
         working-directory: crates/masterq-gui
+        env:
+          # Updater signing key (not an OS certificate). Pull requests from forks do not get it.
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
+          updater=()
+          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            updater=(--config tauri.updater.conf.json)
+          else
+            echo "::warning::TAURI_SIGNING_PRIVATE_KEY is not set: building without in-app update files"
+          fi
           if [ "${{ matrix.gui }}" = "macos" ]; then
             # one universal (Intel + Apple Silicon) dmg; the target is set explicitly so the output path is fixed
-            cargo tauri build --target universal-apple-darwin --bundles "${{ matrix.gui_bundles }}"
+            cargo tauri build --target universal-apple-darwin --bundles "${{ matrix.gui_bundles }}" ${updater[@]+"${updater[@]}"}
           else
             bundles="${{ matrix.gui_bundles }}"
             # MSI cannot carry a pre-release version (1.0.0-rc.1), so only stable tags get one.
             case "${GITHUB_REF_NAME}" in v*-*) bundles="${bundles/,msi/}" ;; esac
-            cargo tauri build --bundles "$bundles"
+            cargo tauri build --bundles "$bundles" ${updater[@]+"${updater[@]}"}
           fi
       - name: Package GUI installers
         id: gui-package
@@ -150,6 +162,7 @@ jobs:
           extract() { awk -v v="$version" '$0 ~ "^## \\[" v "\\]" {f=1; next} /^## \[/ {f=0} f' "$1"; }
           { echo "## English"; echo; extract CHANGELOG.md; echo; echo "---"; echo; echo "## 한국어"; echo; extract CHANGELOG.ko.md; } > notes.md
           [ -n "$(extract CHANGELOG.md)" ] && [ -n "$(extract CHANGELOG.ko.md)" ] || { echo "Missing changelog entry for $version in CHANGELOG.md or CHANGELOG.ko.md" >&2; exit 1; }
+          .github/scripts/updater-manifest.sh dist "$GITHUB_REF_NAME" "$GITHUB_REPOSITORY" notes.md
           pre=""
           case "$version" in *-*) pre="--prerelease" ;; esac
           gh release create "$GITHUB_REF_NAME" dist/* --title "masterq ${GITHUB_REF_NAME}" --notes-file notes.md $pre
