@@ -25,7 +25,7 @@ Cargo workspace, edition 2021, licence `MIT OR Apache-2.0`.
 |---|---|
 | `masterq-core` | Library: audio I/O, measurement, DSP chain, presets, track/album pipelines, analysis and recommendation. |
 | `masterq-cli` | The `masterq` binary (clap): `track`, `album`, `analyze`, `recommend`, `preset`. |
-| `masterq-gui` | Tauri 2 desktop app. A static frontend in `ui/` (plain HTML/JS/CSS, no Node build) calls Rust commands (`capabilities`, `analyze`, `recommend`, `master`) that wrap the same core. |
+| `masterq-gui` | Tauri 2 desktop app. A static frontend in `ui/` (plain HTML/JS/CSS, no Node build) calls Rust commands (`capabilities`, `load`, `master`, `restart`) that wrap the same core. |
 
 Core modules (`crates/masterq-core/src`): `audio` (decode with symphonia, WAV via hound), `measure` (EBU R128 through
 `ebur128`: integrated LUFS, LRA, true peak), `dsp` (biquads, bass-mono, compressor, look-ahead limiter), `resample`
@@ -66,6 +66,23 @@ balanced (-12) and loud (-10). Recommendations are heuristics, not a trained mod
   the CSS and the logo never use `prefers-color-scheme` (a manual choice must beat the OS). It is a separate file loaded in
   `<head>` because the CSP forbids inline scripts and the first paint must already be themed. The choice lives in
   `localStorage`; the native title bar is set with the window `setTheme` API.
+- **GUI modes: auto and advanced (unreleased).** Auto masters with the recommendation as is; advanced edits every DSP
+  value of the preset. An untouched advanced form follows the recommendation, so it is a starting point to fine-tune; once
+  edited it is kept when the mode or the file changes. `load` returns the analysis plus one recommendation per goal,
+  because decoding is slow and the rules are cheap. Delivery choices (format, bit depth, sample rate, dither) are shared
+  by both modes and never overwritten by a preset. Slider ranges live in `GROUPS` in `ui/app.js`; a new preset
+  field needs an entry there.
+- **In-app updates (unreleased).** `tauri-plugin-updater` reads `releases/latest/download/latest.json`; pre-releases are
+  never "latest", so they are not offered. The user always confirms the install, and it is blocked while a run is active. The
+  updater has its own signing key, separate from OS code signing, so it works without an Apple or Windows certificate.
+  **Losing the private key means installed apps can never be updated again**; keep a backup outside GitHub.
+  Only an installed app gets the updater plugin: on macOS it replaces the folder of an unbundled executable, so
+  updating under `cargo run` would wipe `target/debug`.
+  `requireSignedVersion` rejects an old signed file announced as a new version. The manifest has only installer-specific
+  keys (`linux-x86_64-deb`, ...), because the generic key would offer an AppImage to a `.deb` install.
+  `createUpdaterArtifacts` is in the separate `tauri.updater.conf.json`: in the main config it would make every build
+  without the private key fail. The app version now comes only from the workspace `Cargo.toml`; a forgotten second
+  copy in `tauri.conf.json` would offer the same update forever.
 - **Non-destructive by default.** Output goes to `mastered/`; the GUI refuses an output folder equal to the input folder.
 - **Unsigned distribution (for now).** There is no Apple Developer ID or Windows certificate. The macOS bundle is
   **ad-hoc signed** (`signingIdentity: "-"`): without it the bundle was only linker-signed, `codesign --verify` failed and
@@ -105,6 +122,11 @@ balanced (-12) and loud (-10). Recommendations are heuristics, not a trained mod
   the app launches; the owner saw the Gatekeeper dialog on a downloaded build and the documented workaround applies.
 - **GUI theme:** checked in a browser with a mocked Tauri API; the owner confirmed it works in the macOS app. It has not
   been checked on Windows or Linux.
+- **GUI auto/advanced modes:** checked in a browser with a mocked Tauri API, and `load` by a unit test; both modes also
+  ran in a packaged macOS arm64 test build. Not checked on Windows or Linux.
+- **In-app updates:** the full cycle (check, signature, replace, restart) ran on macOS arm64 with two test builds and a local
+  server; a modified file and a wrong version were rejected. Windows, Linux and the published `latest.json` are not
+  checked yet.
 - **Not verified:** installing and launching the Windows and Linux installers on real machines; the Windows SmartScreen
   dialog; the look of the app icon in each OS shell. See R10 in the roadmap.
 

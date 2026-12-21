@@ -25,7 +25,7 @@ Cargo workspace, edition 2021, 라이선스 `MIT OR Apache-2.0`.
 |---|---|
 | `masterq-core` | 라이브러리: 오디오 입출력, 측정, DSP 체인, 프리셋, 트랙·앨범 파이프라인, 분석과 추천. |
 | `masterq-cli` | `masterq` 바이너리(clap): `track`, `album`, `analyze`, `recommend`, `preset`. |
-| `masterq-gui` | Tauri 2 데스크톱 앱. `ui/`의 정적 프런트엔드(순수 HTML/JS/CSS, Node 빌드 없음)가 같은 코어를 감싼 Rust 커맨드(`capabilities`, `analyze`, `recommend`, `master`)를 호출합니다. |
+| `masterq-gui` | Tauri 2 데스크톱 앱. `ui/`의 정적 프런트엔드(순수 HTML/JS/CSS, Node 빌드 없음)가 같은 코어를 감싼 Rust 커맨드(`capabilities`, `load`, `master`, `restart`)를 호출합니다. |
 
 코어 모듈(`crates/masterq-core/src`): `audio`(symphonia 디코드, hound WAV), `measure`(`ebur128`로 EBU R128: integrated LUFS,
 LRA, true peak), `dsp`(biquad, bass-mono, 컴프레서, look-ahead 리미터), `resample`(rubato), `encode`(`flac-codec` FLAC, 선택
@@ -64,6 +64,20 @@ MP3), `preset`(YAML), `pipeline`(트랙·앨범 마스터링), `analysis`(분석
   `prefers-color-scheme`를 쓰지 않습니다(직접 고른 값이 OS 설정보다 우선해야 합니다). CSP가 inline script를 막고 첫 화면부터 테마가
   적용되어야 해서 별도 파일로 만들어 `<head>`에서 불러옵니다. 선택은 `localStorage`에 저장하고, 창 제목 표시줄은 창의 `setTheme` API로
   맞춥니다.
+- **GUI 모드: auto와 advanced(미출시).** auto는 추천값 그대로 마스터링하고, advanced는 프리셋의 모든 DSP 값을 편집합니다. 손대지
+  않은 advanced 폼은 추천값을 따라가므로 미세 조정의 출발점이 되고, 한 번 편집하면 모드나 파일을 바꿔도 유지됩니다. 디코드는 느리고
+  규칙 계산은 가벼워서 `load`가 분석 결과와 목표별 추천을 한꺼번에 돌려줍니다. 납품 설정(포맷, 비트 심도, 샘플레이트, 디더)은 두
+  모드가 공유하며 프리셋이 덮어쓰지 않습니다. 슬라이더 범위는 `ui/app.js`의 `GROUPS`에 있고, 프리셋에 새 필드를 추가하면
+  여기에도 넣어야 합니다.
+- **앱 내 업데이트(미출시).** `tauri-plugin-updater`가 `releases/latest/download/latest.json`을 읽습니다. pre-release는 "latest"가 되지
+  않으므로 제안되지 않습니다. 설치는 항상 사용자가 확인하고, 마스터링 중에는 막힙니다. 업데이트 서명 키는 OS 코드 서명과 별개라서 Apple·
+  Windows 인증서 없이도 동작합니다. **개인 키를 잃으면 이미 설치된 앱을 다시는 업데이트할 수 없으므로** GitHub 밖에 백업해 두세요.
+  updater 플러그인은 설치된 앱에서만 등록합니다. macOS에서는 번들이 아닌 실행 파일이면 그 폴더를 통째로 교체하므로, `cargo run`에서
+  업데이트하면 `target/debug`가 지워집니다.
+  `requireSignedVersion`은 예전 서명 파일을 새 버전이라고 속이는 것을 거부합니다. 매니페스트에는 설치 형식별 키(`linux-x86_64-deb` 등)만
+  넣습니다. 일반 키를 넣으면 `.deb` 설치본에 AppImage가 제안되기 때문입니다. `createUpdaterArtifacts`는 별도 파일
+  `tauri.updater.conf.json`에 있습니다. 기본 설정에 두면 개인 키가 없는 모든 빌드가 실패합니다. 앱 버전은 이제 workspace
+  `Cargo.toml`에서만 가져옵니다. `tauri.conf.json`에 사본을 두고 올리는 것을 잊으면 같은 업데이트가 끝없이 제안됩니다.
 - **기본은 비파괴.** 출력은 `mastered/`로 가고, GUI는 출력 폴더가 입력 폴더와 같으면 거부합니다.
 - **(당분간) 무서명 배포.** Apple Developer ID와 Windows 인증서가 없습니다. macOS 번들은 **ad-hoc 서명**(`signingIdentity: "-"`)입니다.
   이것이 없으면 번들이 링커 서명뿐이라 `codesign --verify`가 실패하고 Apple Silicon이 앱을 손상된 것으로 보고할 수 있었습니다.
@@ -101,6 +115,10 @@ MP3), `preset`(YAML), `pipeline`(트랙·앨범 마스터링), `analysis`(분석
   `.dmg`의 두 아키텍처·유효한 ad-hoc 서명·앱 실행, 소유자가 내려받은 빌드에서 본 Gatekeeper 창과 문서화한 해결 방법.
 - **GUI 테마:** Tauri API를 mock한 브라우저에서 확인했고, macOS 앱에서의 동작은 소유자가 확인했습니다. Windows와 Linux에서는
   확인하지 않았습니다.
+- **GUI auto/advanced 모드:** Tauri API를 mock한 브라우저에서 확인했고 `load`는 단위 테스트로 확인했습니다. 패키징한 macOS arm64
+  테스트 빌드에서도 두 모드를 실행했습니다. Windows와 Linux에서는 확인하지 않았습니다.
+- **앱 내 업데이트:** macOS arm64에서 테스트 빌드 두 개와 로컬 서버로 전 과정(확인, 서명 검증, 교체, 재시작)을 실행했고, 변조한 파일과
+  버전이 다른 파일은 거부되었습니다. Windows, Linux, 실제로 게시된 `latest.json`은 아직 확인하지 않았습니다.
 - **검증하지 못함:** 실제 기기에서 Windows·Linux 설치 파일을 설치해 실행하는 것, Windows SmartScreen 창, OS별 셸에서 앱 아이콘이
   어떻게 보이는지. 로드맵 R10을 보세요.
 

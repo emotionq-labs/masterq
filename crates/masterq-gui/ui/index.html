@@ -26,6 +26,16 @@
   </header>
 
   <main>
+    <section id="update-box" class="update" role="status" hidden>
+      <div class="row wrap">
+        <strong id="update-title"></strong>
+        <button id="update-install" class="primary">Install and restart</button>
+        <button id="update-later">Later</button>
+        <progress id="update-bar" hidden></progress>
+      </div>
+      <details><summary>What is new</summary><pre id="update-notes"></pre></details>
+    </section>
+
     <section id="drop" class="drop">
       <p id="drop-text">Drop an audio file or an album folder here</p>
       <div class="row">
@@ -41,9 +51,17 @@
     </section>
 
     <section id="settings-box" hidden>
-      <h2>Settings</h2>
-      <div class="row wrap">
-        <label>Preset <select id="preset"></select></label>
+      <div class="settings-head">
+        <h2>Settings</h2>
+        <div class="modes" role="radiogroup" aria-label="Mode">
+          <label><input type="radio" name="mode" value="auto" checked /><span>Auto</span></label>
+          <label><input type="radio" name="mode" value="advanced" /><span>Advanced</span></label>
+        </div>
+      </div>
+      <p id="mode-hint" class="muted"></p>
+
+      <div class="row wrap end">
+        <label id="preset-field">Preset <select id="preset"></select></label>
         <label>Goal
           <select id="goal">
             <option value="streaming">streaming (−14 LUFS)</option>
@@ -51,12 +69,16 @@
             <option value="loud">loud (−10 LUFS)</option>
           </select>
         </label>
-        <button id="recommend">Recommend from analysis</button>
+        <button id="recommend">Use recommendation</button>
+        <button id="reset">Undo my changes</button>
       </div>
+      <p id="auto-summary" class="summary"></p>
       <ul id="reasons" class="reasons"></ul>
 
-      <div class="grid" id="fields"></div>
+      <div id="fields"></div>
 
+      <h3>Output</h3>
+      <div class="grid" id="output-fields"></div>
       <div class="row wrap">
         <label class="check"><input type="checkbox" id="concat" /> Also write one continuous album file (folders only)</label>
         <label class="check"><input type="checkbox" id="dry-run" /> Dry run (measure only, write nothing)</label>
@@ -86,6 +108,13 @@
     <p id="error" class="error" role="alert" hidden></p>
   </main>
 
+  <footer id="update-settings">
+    <label class="check"><input type="checkbox" id="update-auto" /> Check for updates when the app starts</label>
+    <button id="update-check">Check now</button>
+    <span id="update-status" class="muted" role="status"></span>
+  </footer>
+
   <script src="app.js"></script>
+  <script src="updater.js"></script>
 </body>
 </html>

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Collect the Tauri installers produced by `cargo tauri build` into ./gui-dist with release-style names
-# (masterq-gui-<tag>-<target>.<ext>) and write a .sha256 next to each.
+# (masterq-gui-<tag>-<target>.<ext>) and write a .sha256 next to each. Updater signatures (.sig) are
+# taken along when the build made them; updater-manifest.sh turns them into latest.json.
 #
 # usage: package-gui.sh <tag> <macos|windows|linux>
 set -euo pipefail
@@ -20,11 +21,16 @@ collect() {
     return 1
   fi
   cp "$matches" "$out/masterq-gui-${tag}-${suffix}"
+  if [ -f "$matches.sig" ]; then cp "$matches.sig" "$out/masterq-gui-${tag}-${suffix}.sig"; fi
 }
 
 case "$kind" in
   macos)
     collect "target/universal-apple-darwin/release/bundle/dmg/*.dmg" "universal-apple-darwin.dmg"
+    # The updater replaces the .app itself, so it needs this archive instead of the dmg.
+    if compgen -G "target/universal-apple-darwin/release/bundle/macos/*.app.tar.gz" > /dev/null; then
+      collect "target/universal-apple-darwin/release/bundle/macos/*.app.tar.gz" "universal-apple-darwin.app.tar.gz"
+    fi
     ;;
   windows)
     collect "$bundle/nsis/*-setup.exe" "x86_64-pc-windows-msvc-setup.exe"
@@ -45,7 +51,7 @@ esac
 
 cd "$out"
 for f in masterq-gui-*; do
-  case "$f" in *.sha256) continue ;; esac
+  case "$f" in *.sha256 | *.sig) continue ;; esac
   if command -v sha256sum > /dev/null; then sha256sum "$f" > "$f.sha256"; else shasum -a 256 "$f" > "$f.sha256"; fi
 done
 ls -l

@@ -3,7 +3,7 @@
 pub mod ops;
 
 use masterq_core::Preset;
-use ops::{Capabilities, MasterRequest, MasterResult, Recommended};
+use ops::{Capabilities, Loaded, MasterRequest, MasterResult};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use tauri::{AppHandle, Emitter};
@@ -30,15 +30,8 @@ fn capabilities() -> Capabilities {
 }
 
 #[tauri::command]
-async fn analyze(path: PathBuf) -> Result<Vec<masterq_core::Analysis>, String> {
-    tauri::async_runtime::spawn_blocking(move || ops::analyze_path(&path))
-        .await
-        .map_err(|e| e.to_string())?
-}
-
-#[tauri::command]
-async fn recommend(path: PathBuf, goal: String) -> Result<Recommended, String> {
-    tauri::async_runtime::spawn_blocking(move || ops::recommend_path(&path, &goal))
+async fn load(path: PathBuf) -> Result<Loaded, String> {
+    tauri::async_runtime::spawn_blocking(move || ops::load_path(&path))
         .await
         .map_err(|e| e.to_string())?
 }
@@ -68,14 +61,35 @@ async fn master(app: AppHandle, args: MasterArgs) -> Result<MasterResult, String
     .map_err(|e| e.to_string())?
 }
 
+/// Start the version an update has just installed.
+#[tauri::command]
+fn restart(app: AppHandle) {
+    app.restart();
+}
+
+/// Only an installed app may replace itself. On macOS the updater replaces the folder of an unbundled
+/// executable, so an update under `cargo run` would wipe `target/debug`.
+fn is_installed() -> bool {
+    if cfg!(target_os = "macos") {
+        std::env::current_exe().is_ok_and(|exe| ops::in_app_bundle(&exe))
+    } else {
+        tauri::utils::platform::bundle_type().is_some()
+    }
+}
+
 pub fn run() {
-    tauri::Builder::default()
+    let mut builder = tauri::Builder::default();
+    if is_installed() {
+        // Without the plugin the frontend finds no `updater` API and hides the update controls.
+        builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+    }
+    builder
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             capabilities,
-            analyze,
-            recommend,
-            master
+            load,
+            master,
+            restart
         ])
         .run(tauri::generate_context!())
         .expect("error while running MasterQ");

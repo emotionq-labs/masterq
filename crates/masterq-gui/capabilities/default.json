@@ -3,5 +3,5 @@
   "identifier": "default",
   "description": "Permissions for the main masterq window",
   "windows": ["main"],
-  "permissions": ["core:default", "dialog:allow-open", "core:window:allow-set-theme"]
+  "permissions": ["core:default", "dialog:allow-open", "core:window:allow-set-theme", "updater:default"]
 }

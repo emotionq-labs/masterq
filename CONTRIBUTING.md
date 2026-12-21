@@ -31,6 +31,11 @@ MasterQ follows **Git flow** and **Semantic Versioning**.
 3. Finish: merge `release/X.Y.Z` into `main` (merge commit), tag `vX.Y.Z` on `main`, merge `main` back into `develop`, delete the release branch.
 4. Create the GitHub Release from the tag.
 
+The desktop app finds updates through `latest.json`, which the release workflow attaches to the release. It needs the
+repository secret `TAURI_SIGNING_PRIVATE_KEY` (the key matching `plugins.updater.pubkey` in `tauri.conf.json`; also
+`TAURI_SIGNING_PRIVATE_KEY_PASSWORD` if the key has a password). Without it the installers are still built, but installed
+apps are not offered the release. Check after publishing that `latest.json` is attached and lists every platform.
+
 ## Hotfixes
 
 `git checkout -b hotfix/X.Y.Z main` → fix → merge into `main` + tag → merge into `develop`.
