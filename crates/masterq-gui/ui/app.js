@@ -4,21 +4,48 @@ const { listen } = window.__TAURI__.event;
 const { open } = window.__TAURI__.dialog;
 
 const $ = (id) => document.getElementById(id);
-const state = { path: null, analysis: [], caps: null, preset: null, outDir: null, report: null, busy: false };
+const MODE_KEY = "masterq.mode";
+const state = {
+  path: null, analysis: [], recs: null, caps: null, outDir: null, report: null, busy: false,
+  mode: localStorage.getItem(MODE_KEY) === "advanced" ? "advanced" : "auto",
+  // Advanced mode: the preset the form started from, why it was chosen (recommendations only), and
+  // whether the user has made the form their own. Until then it follows the auto recommendation.
+  base: null, baseRec: null, touched: false,
+};
 
-// Numeric preset fields shown in the form: [key, label, step]
-const NUM_FIELDS = [
-  ["target_lufs", "Target loudness (LUFS)", 0.1],
-  ["true_peak_dbtp", "True-peak ceiling (dBTP)", 0.1],
-  ["highpass_hz", "High-pass (Hz, 0 = off)", 1],
-  ["mono_below_hz", "Bass mono below (Hz)", 1],
-  ["comp_threshold_db", "Comp threshold (dB)", 0.5],
-  ["comp_ratio", "Comp ratio (0 = off)", 0.1],
-  ["tilt_db", "Tilt (dB, + brighter)", 0.1],
-  ["gap_secs", "Album gap (s)", 0.1],
-  ["match_tolerance_lu", "Match tolerance (LU)", 0.1],
-  ["sample_rate", "Sample rate (Hz, 0 = keep)", 1],
+// Advanced settings: [group, [[key, label, min, max, step], ...]]. The slider and the number box share
+// the range; the number box also takes values between the steps.
+const GROUPS = [
+  ["Loudness", [
+    ["target_lufs", "Target loudness (LUFS)", -40, 0, 0.1],
+    ["true_peak_dbtp", "True-peak ceiling (dBTP)", -12, 0, 0.1],
+  ]],
+  ["Tone and low end", [
+    ["highpass_hz", "High-pass (Hz, 0 = off)", 0, 200, 1],
+    ["tilt_db", "Tilt (dB, + brighter)", -6, 6, 0.1],
+    ["mono_below_hz", "Bass mono below (Hz, 0 = off)", 0, 500, 1],
+  ]],
+  ["Compressor", [
+    ["comp_threshold_db", "Threshold (dB)", -70, 0, 0.5],
+    ["comp_ratio", "Ratio (1 = off)", 1, 10, 0.1],
+    ["comp_attack_ms", "Attack (ms)", 0.1, 200, 0.1],
+    ["comp_release_ms", "Release (ms)", 1, 2000, 1],
+  ]],
+  ["Limiter", [
+    ["limiter_lookahead_ms", "Look-ahead (ms)", 0.1, 20, 0.1],
+    ["limiter_release_ms", "Release (ms)", 1, 1000, 1],
+  ]],
+  ["Fades (every track)", [
+    ["fade_in_secs", "Fade in (s)", 0, 30, 0.1],
+    ["fade_out_secs", "Fade out (s)", 0, 30, 0.1],
+  ]],
+  ["Album", [
+    ["gap_secs", "Gap in the continuous file (s)", 0, 30, 0.1],
+    ["match_tolerance_lu", "Match tolerance (LU)", 0, 6, 0.1],
+  ]],
 ];
+const FIELDS = GROUPS.flatMap(([group, fields]) => fields.map((f) => [group, ...f]));
+const SAMPLE_RATES = [44100, 48000, 88200, 96000, 176400, 192000];
 
 // Build elements without innerHTML: file names and messages are untrusted text.
 function h(tag, props = {}, ...kids) {
@@ -43,7 +70,7 @@ function showError(msg) {
 
 function setBusy(busy) {
   state.busy = busy;
-  for (const id of ["open-file", "open-folder", "recommend", "run", "pick-out", "clear-out"]) $(id).disabled = busy;
+  for (const id of ["open-file", "open-folder", "run", "pick-out", "clear-out", "update-install", "update-check"]) $(id).disabled = busy;
 }
 
 function renderTable(table, head, rows) {
@@ -54,34 +81,128 @@ function renderTable(table, head, rows) {
 }
 
 function buildFields() {
-  const grid = $("fields");
-  grid.replaceChildren();
-  for (const [key, label, step] of NUM_FIELDS) {
-    grid.append(h("label", {}, label, h("input", { type: "number", id: `f-${key}`, step })));
-  }
+  $("fields").replaceChildren(...GROUPS.map(([group, fields]) =>
+    h("fieldset", {}, h("legend", {}, group), h("div", { class: "params" }, ...fields.map(([key, label, min, max, step]) => {
+      const num = h("input", { type: "number", id: `f-${key}`, min, max, step });
+      const range = h("input", { type: "range", id: `r-${key}`, min, max, step, "aria-label": `${group}: ${label}` });
+      num.addEventListener("input", () => { if (num.value !== "") range.value = num.value; onEdit(); });
+      range.addEventListener("input", () => { num.value = range.value; onEdit(); });
+      return h("div", { class: "param", id: `p-${key}` }, h("label", { for: `f-${key}` }, label), range, num);
+    })))));
+
+  // Delivery choices belong to neither mode: presets and recommendations leave them alone.
   const formats = ["wav", "flac", ...(state.caps.mp3 ? ["mp3"] : [])];
   const sel = (id, label, opts) =>
-    h("label", {}, label, h("select", { id }, ...opts.map((o) => h("option", { value: o }, o))));
-  grid.append(sel("f-output_format", "Format", formats), sel("f-bit_depth", "Bit depth", ["16", "24", "32f"]));
+    h("label", {}, label, h("select", { id }, ...opts.map(([v, t]) => h("option", { value: v }, t))));
+  $("output-fields").replaceChildren(
+    sel("f-output_format", "Format", formats.map((f) => [f, f])),
+    sel("f-bit_depth", "Bit depth", ["16", "24", "32f"].map((b) => [b, b])),
+    sel("f-sample_rate", "Sample rate", [[0, "keep original"], ...SAMPLE_RATES.map((r) => [r, `${r} Hz`])]),
+    h("label", { class: "check" }, h("input", { type: "checkbox", id: "f-dither" }), "Dither"),
+  );
+  const p = state.caps.presets[0];
+  for (const key of ["output_format", "bit_depth", "sample_rate"]) $(`f-${key}`).value = p[key];
+  $("f-dither").checked = p.dither;
 }
 
-function fillForm(p) {
-  state.preset = structuredClone(p);
-  for (const [key] of NUM_FIELDS) $(`f-${key}`).value = p[key];
-  $("f-output_format").value = p.output_format;
-  $("f-bit_depth").value = p.bit_depth;
+// Start the advanced form from a preset; `rec` is the recommendation it came from, if any.
+function fillForm(p, rec = null) {
+  state.base = p;
+  state.baseRec = rec;
+  for (const [, key] of FIELDS) $(`f-${key}`).value = $(`r-${key}`).value = p[key];
+  $("preset").value = rec ? "" : p.name;
+  render();
+}
+
+function isChanged(key) {
+  const v = $(`f-${key}`).value;
+  return v === "" || Number(v) !== state.base[key];
+}
+
+function onEdit() {
+  state.touched = true;
+  render();
 }
 
 function readForm() {
-  const p = structuredClone(state.preset);
-  for (const [key, label] of NUM_FIELDS) {
-    const v = Number($(`f-${key}`).value);
-    if ($(`f-${key}`).value === "" || !Number.isFinite(v)) throw new Error(`"${label}" is not a number`);
+  const p = structuredClone(state.base);
+  for (const [group, key, label, min, max] of FIELDS) {
+    const raw = $(`f-${key}`).value;
+    const v = Number(raw);
+    if (raw === "" || !Number.isFinite(v)) throw new Error(`${group} – "${label}" is not a number`);
+    if (v < min || v > max) throw new Error(`${group} – "${label}" must be between ${min} and ${max}`);
     p[key] = v;
   }
-  p.output_format = $("f-output_format").value;
-  p.bit_depth = $("f-bit_depth").value;
   return p;
+}
+
+const currentRec = () => state.recs && state.recs[$("goal").value];
+
+// The preset to master with: the recommendation as is (auto) or the form (advanced).
+function currentPreset() {
+  return {
+    ...(state.mode === "auto" ? currentRec().preset : readForm()),
+    output_format: $("f-output_format").value,
+    bit_depth: $("f-bit_depth").value,
+    sample_rate: Number($("f-sample_rate").value),
+    dither: $("f-dither").checked,
+  };
+}
+
+function useRecommendation() {
+  const rec = currentRec();
+  state.touched = true;
+  fillForm(rec.preset, rec);
+}
+
+function describe(p) {
+  const signed = (x) => (x > 0 ? `+${x}` : `${x}`);
+  return [
+    `${fmt(p.target_lufs)} LUFS`,
+    `ceiling ${fmt(p.true_peak_dbtp)} dBTP`,
+    p.highpass_hz > 0 ? `high-pass ${p.highpass_hz} Hz` : "high-pass off",
+    p.tilt_db === 0 ? "tilt 0" : `tilt ${signed(p.tilt_db)} dB`,
+    p.mono_below_hz > 0 ? `bass mono below ${p.mono_below_hz} Hz` : "bass mono off",
+    p.comp_ratio > 1 ? `compressor ${p.comp_ratio}:1 @ ${p.comp_threshold_db} dB` : "compressor off",
+  ].join(" · ");
+}
+
+function setMode(mode) {
+  state.mode = mode;
+  localStorage.setItem(MODE_KEY, mode);
+  followRecommendation();
+  render();
+}
+
+// An untouched advanced form shows what auto mode would do, so it is a starting point to fine-tune.
+function followRecommendation() {
+  const rec = currentRec();
+  if (rec && !state.touched) fillForm(rec.preset, rec);
+}
+
+// Everything that depends on the mode, the goal or edits in the form.
+function render() {
+  const auto = state.mode === "auto";
+  document.querySelector(`input[name="mode"][value="${state.mode}"]`).checked = true;
+  $("mode-hint").textContent = auto
+    ? "Pick a goal. The settings come from the analysis of your audio."
+    : "Start from a preset or the recommendation, then fine-tune every value.";
+  for (const id of ["preset-field", "recommend", "reset", "fields"]) $(id).hidden = auto;
+  $("auto-summary").hidden = !auto;
+
+  const rec = auto ? currentRec() : state.baseRec;
+  $("auto-summary").textContent = auto && rec ? describe(rec.preset) : "";
+  $("reasons").replaceChildren(
+    ...(rec ? rec.reasons.map((t) => h("li", {}, t)) : []),
+    ...(rec ? rec.warnings.map((t) => h("li", { class: "warn" }, `! ${t}`)) : []),
+  );
+  let changed = false;
+  for (const [, key] of FIELDS) {
+    const c = isChanged(key);
+    $(`p-${key}`).classList.toggle("changed", c);
+    changed ||= c;
+  }
+  $("reset").disabled = !changed;
 }
 
 function renderAnalysis(list) {
@@ -103,7 +224,9 @@ async function loadPath(path) {
   setBusy(true);
   $("source").textContent = `Analyzing ${path} …`;
   try {
-    state.analysis = await invoke("analyze", { path });
+    const loaded = await invoke("load", { path });
+    state.analysis = loaded.analysis;
+    state.recs = loaded.recommendations;
     state.path = path;
     $("source").textContent = path;
     renderAnalysis(state.analysis);
@@ -111,7 +234,10 @@ async function loadPath(path) {
     $("settings-box").hidden = false;
     $("concat").disabled = state.analysis.length < 2;
     if (state.analysis.length < 2) $("concat").checked = false;
-    $("reasons").replaceChildren();
+    // A tuned form is kept for the next file, but the old file's reasons no longer apply.
+    state.baseRec = null;
+    followRecommendation();
+    render();
   } catch (e) {
     $("source").textContent = state.path || "";
     showError(String(e));
@@ -123,30 +249,6 @@ async function loadPath(path) {
 async function pick(directory) {
   const sel = await open({ directory, multiple: false });
   if (typeof sel === "string") loadPath(sel);
-}
-
-async function recommend() {
-  showError("");
-  setBusy(true);
-  try {
-    const r = await invoke("recommend", { path: state.path, goal: $("goal").value });
-    const keep = readFormSafe();
-    fillForm({ ...state.preset, ...r.recommendation.preset, output_format: keep.output_format, bit_depth: keep.bit_depth, sample_rate: keep.sample_rate });
-    $("preset").value = "";
-    $("reasons").replaceChildren(
-      ...r.recommendation.reasons.map((t) => h("li", {}, t)),
-      ...r.recommendation.warnings.map((t) => h("li", { class: "warn" }, `! ${t}`)),
-    );
-  } catch (e) {
-    showError(String(e));
-  } finally {
-    setBusy(false);
-  }
-}
-
-// Output format, depth and sample rate are delivery choices, not analysis results: keep them.
-function readFormSafe() {
-  try { return readForm(); } catch { return state.preset; }
 }
 
 function renderResult(r) {
@@ -175,7 +277,7 @@ function renderResult(r) {
 async function run() {
   showError("");
   let preset;
-  try { preset = readForm(); } catch (e) { return showError(e.message); }
+  try { preset = currentPreset(); } catch (e) { return showError(e.message); }
   setBusy(true);
   $("bar").hidden = false;
   $("bar").value = 0;
@@ -200,17 +302,24 @@ async function init() {
   $("version").textContent = `v${state.caps.version}`;
   buildFields();
   const sel = $("preset");
-  sel.replaceChildren(h("option", { value: "" }, "(custom)"), ...state.caps.presets.map((p) => h("option", { value: p.name }, p.name)));
-  sel.value = state.caps.presets[0].name;
+  sel.replaceChildren(h("option", { value: "" }, "(recommended)"), ...state.caps.presets.map((p) => h("option", { value: p.name }, p.name)));
   fillForm(state.caps.presets[0]);
   sel.addEventListener("change", () => {
     const p = state.caps.presets.find((x) => x.name === sel.value);
+    state.touched = true;
     if (p) fillForm(p);
+    else useRecommendation();
   });
+  for (const el of document.querySelectorAll('input[name="mode"]')) el.addEventListener("change", () => setMode(el.value));
+  $("goal").addEventListener("change", () => {
+    if (state.mode === "auto") followRecommendation();
+    render();
+  });
+  $("recommend").addEventListener("click", useRecommendation);
+  $("reset").addEventListener("click", () => fillForm(state.base, state.baseRec));
 
   $("open-file").addEventListener("click", () => pick(false));
   $("open-folder").addEventListener("click", () => pick(true));
-  $("recommend").addEventListener("click", recommend);
   $("run").addEventListener("click", run);
   $("pick-out").addEventListener("click", async () => {
     const d = await open({ directory: true, multiple: false });

@@ -18,7 +18,11 @@ MasterQ follows **Git flow** and **Semantic Versioning**.
 
 1. `git checkout develop && git pull`, then `git checkout -b feature/<name>`.
 2. Open a pull request into `develop`. CI (`fmt`, `clippy -D warnings`, `test` on Linux/macOS/Windows) must pass.
-3. Use **merge commits** for `release/*` and `hotfix/*` into `main`; feature PRs into `develop` may be squashed.
+3. Every pull request is merged with a **merge commit**; squash and rebase merging are disabled.
+4. A branch that is behind its base must be updated (*Update branch*) and pass CI again before it can be merged.
+5. `main` and `develop` reject direct pushes, also from administrators. The `branch-policy` check enforces which
+   branches may target them: `develop` takes `feature/*`, `bugfix/*`, `release/*`, `hotfix/*` and
+   `chore/backmerge-*`; `main` takes only `release/*` and `hotfix/*` from this repository.
 
 ## Releasing
 
@@ -26,6 +30,11 @@ MasterQ follows **Git flow** and **Semantic Versioning**.
 2. On the release branch: bump `version` in the workspace `Cargo.toml`, update `CHANGELOG.md`, fix release-blocking bugs only.
 3. Finish: merge `release/X.Y.Z` into `main` (merge commit), tag `vX.Y.Z` on `main`, merge `main` back into `develop`, delete the release branch.
 4. Create the GitHub Release from the tag.
+
+The desktop app finds updates through `latest.json`, which the release workflow attaches to the release. It needs the
+repository secret `TAURI_SIGNING_PRIVATE_KEY` (the key matching `plugins.updater.pubkey` in `tauri.conf.json`; also
+`TAURI_SIGNING_PRIVATE_KEY_PASSWORD` if the key has a password). Without it the installers are still built, but installed
+apps are not offered the release. Check after publishing that `latest.json` is attached and lists every platform.
 
 ## Hotfixes
 

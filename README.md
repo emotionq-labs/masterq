@@ -23,9 +23,9 @@ verify it with the `.sha256` file, and put `masterq` on your `PATH`:
 
 ```bash
 # example: macOS Apple Silicon
-gh release download v0.4.0 -R emotionq-labs/masterq -p "*aarch64-apple-darwin.tar.gz*"
-shasum -a 256 -c masterq-v0.4.0-aarch64-apple-darwin.tar.gz.sha256
-tar xzf masterq-v0.4.0-aarch64-apple-darwin.tar.gz
+gh release download v0.5.0 -R emotionq-labs/masterq -p "*aarch64-apple-darwin.tar.gz*"
+shasum -a 256 -c masterq-v0.5.0-aarch64-apple-darwin.tar.gz.sha256
+tar xzf masterq-v0.5.0-aarch64-apple-darwin.tar.gz
 ```
 
 The binaries are not code-signed yet. If macOS blocks a browser-downloaded binary, run
@@ -69,14 +69,28 @@ CLI, core and a first desktop GUI (Tauri, `crates/masterq-gui`) are implemented.
 ## GUI
 
 The desktop app drives the same core as the CLI: drop a file or an album folder (or use the open buttons), review the
-analysis, get a recommendation or pick a preset, tweak the settings, and master with a progress bar. Originals are never
-modified; output goes to `mastered/` next to the input (or a folder you choose, never the input folder itself).
+analysis, choose the settings, and master with a progress bar. There are two modes:
+
+- **Auto:** pick a goal (streaming, balanced or loud). The settings come from the analysis, shown with the reasons.
+- **Advanced:** start from the recommendation or a preset and fine-tune every value with a slider or a number box:
+  loudness, true-peak ceiling, high-pass, tilt, bass mono, compressor, limiter, fades, album gap and match tolerance.
+  Changed values are highlighted and can be undone.
+
+Output format, bit depth, sample rate and dither are available in both modes. Originals are never modified; output goes to `mastered/` next to the input (or a folder you choose, never the input folder itself).
 The header has a theme setting: **System** (follows the OS, the default), **Light** or **Dark**.
 Waveform view and loudness-matched A/B listening are not implemented yet.
 
 ```bash
 cargo run -p masterq-gui --release     # run from source
 ```
+
+### Updates
+
+When it starts, the desktop app checks GitHub Releases for a new version and offers to install it; nothing is downloaded
+until you click *Install and restart*. Update files are signed and verified before they are installed. The check
+only requests a small file from GitHub, and you can turn it off at the bottom of the window. Versions up to 0.4.0 have no
+updater: install 0.5.0 or later by hand once. A `.deb` install asks for your administrator password.
+An app run from source does not check for updates.
 
 ### Install the GUI
 
