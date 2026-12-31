@@ -3,7 +3,7 @@
 use masterq_core::pipeline::{list_tracks, to_rate, TrackReport};
 use masterq_core::{
     analyze, audio, encode, master_album, master_track, recommend, recommend_album, AlbumOptions,
-    Analysis, BitDepth, EncodeOptions, Goal, OutputFormat, Preset, Recommendation,
+    Analysis, BitDepth, EncodeOptions, Goal, OutputFormat, Preset, Recommendation, SourceTags,
 };
 use serde::Serialize;
 use std::path::{Path, PathBuf};
@@ -199,7 +199,8 @@ fn master_single(
     let (m, mut rep) = master_track(&a, p, &name).map_err(err)?;
     rep.resampled_from_hz = from;
     if !dry_run {
-        encode::write(
+        let tags = SourceTags::read(input).map_err(err)?;
+        rep.metadata = encode::write_with_tags(
             &out,
             &m,
             &EncodeOptions {
@@ -208,6 +209,7 @@ fn master_single(
                 dither: p.dither,
                 mp3_kbps: p.mp3_kbps,
             },
+            tags.as_ref(),
         )
         .map_err(err)?;
     }

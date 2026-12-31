@@ -29,7 +29,7 @@ Cargo workspace, edition 2021, 라이선스 `MIT OR Apache-2.0`.
 
 코어 모듈(`crates/masterq-core/src`): `audio`(symphonia 디코드, hound WAV), `measure`(`ebur128`로 EBU R128: integrated LUFS,
 LRA, true peak), `dsp`(biquad, bass-mono, 컴프레서, look-ahead 리미터), `resample`(rubato), `encode`(`flac-codec` FLAC, 선택
-MP3), `preset`(YAML), `pipeline`(트랙·앨범 마스터링), `analysis`(분석과 규칙 기반 추천).
+MP3), `tags`(MP3 원본의 메타데이터), `preset`(YAML), `pipeline`(트랙·앨범 마스터링), `analysis`(분석과 규칙 기반 추천).
 
 **마스터링 체인:** 하이패스 → 틸트 EQ → bass-mono → 컴프레서 → 라우드니스 매칭 → true-peak 리미터 → 디더.
 라우드니스 매칭은 목표에 가장 가까운 패스를 남기는 게인 탐색이고, 남은 true-peak 초과는 게인이 아니라 리미터 ceiling이
@@ -79,6 +79,11 @@ MP3), `preset`(YAML), `pipeline`(트랙·앨범 마스터링), `analysis`(분석
   넣습니다. 일반 키를 넣으면 `.deb` 설치본에 AppImage가 제안되기 때문입니다. `createUpdaterArtifacts`는 별도 파일
   `tauri.updater.conf.json`에 있습니다. 기본 설정에 두면 개인 키가 없는 모든 빌드가 실패합니다. 앱 버전은 이제 workspace
   `Cargo.toml`에서만 가져옵니다. `tauri.conf.json`에 사본을 두고 올리는 것을 잊으면 같은 업데이트가 끝없이 제안됩니다.
+- **MP3 메타데이터는 ID3 프레임을 원본 바이트 그대로 복사합니다(미출시).** `tags.rs`는 ID3v2 프레임을 MP3와 WAV(`id3 ` chunk)에 바이트
+  단위로 복사하며, `id3` crate(MIT)로 다시 인코딩하지 않습니다. 이 crate의 디코더는 손상된 프레임을 만나면 멈추고 중복 프레임을 합치기
+  때문입니다. crate는 디코딩이 필요한 FLAC 출력, ID3v1만 있는 파일, 리포트에만 씁니다. 이전 오디오에 묶인 프레임(ReplayGain, `RVA2`,
+  `iTunNORM`, `iTunSMPB`, `MLLT` 등)은 플레이어가 새 마스터에 적용하게 되므로 뺍니다. 프레임 목록을 해석할 수 없으면 태그 전체를
+  그대로 복사합니다. MP3 입력만 대상입니다.
 - **기본은 비파괴.** 출력은 `mastered/`로 가고, GUI는 출력 폴더가 입력 폴더와 같으면 거부합니다.
 - **(당분간) 무서명 배포.** Apple Developer ID와 Windows 인증서가 없습니다. macOS 번들은 **ad-hoc 서명**(`signingIdentity: "-"`)입니다.
   이것이 없으면 번들이 링커 서명뿐이라 `codesign --verify`가 실패하고 Apple Silicon이 앱을 손상된 것으로 보고할 수 있었습니다.
