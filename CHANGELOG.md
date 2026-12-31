@@ -7,6 +7,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-31
+
 ### Added
 - Mastering an MP3 keeps its cover art and metadata, in the CLI and the desktop app, for single tracks and albums. MP3 and WAV
   outputs carry the original ID3 frames unchanged; FLAC outputs get Vorbis comments and pictures. Values that describe the old

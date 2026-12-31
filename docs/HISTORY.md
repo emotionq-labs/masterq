@@ -2,8 +2,8 @@
 
 **English** · [한국어](HISTORY.ko.md)
 
-What has been built so far, why it was built that way, and what is non-obvious. Status as of **2026-12-22**: latest
-release `v0.5.0` (GUI auto/advanced modes and in-app updates). The exact per-version change list is in
+What has been built so far, why it was built that way, and what is non-obvious. Status as of **2026-12-31**: latest
+release `v0.6.0` (cover art and metadata of MP3 sources are kept). The exact per-version change list is in
 [CHANGELOG.md](../CHANGELOG.md); what comes next is in [ROADMAP.md](ROADMAP.md).
 
 ## What MasterQ is
@@ -56,6 +56,7 @@ balanced (-12) and loud (-10). Recommendations are heuristics, not a trained mod
 | 0.3.1 | 2026-12-13 | MasterQ branding, new app icon and README logo, `.deb` package renamed `master-q`, clearer macOS first-launch instructions. |
 | 0.4.0 | 2026-12-14 | GUI theme setting (System / Light / Dark) and the MasterQ logo in the app header. |
 | 0.5.0 | 2026-12-22 | GUI auto and advanced modes with every mastering value adjustable, and signed in-app updates. |
+| 0.6.0 | 2026-12-31 | Mastering an MP3 keeps its cover art and tags in MP3, WAV and FLAC output. |
 
 ## Decisions and why
 
@@ -84,7 +85,7 @@ balanced (-12) and loud (-10). Recommendations are heuristics, not a trained mod
   `createUpdaterArtifacts` is in the separate `tauri.updater.conf.json`: in the main config it would make every build
   without the private key fail. The app version now comes only from the workspace `Cargo.toml`; a forgotten second
   copy in `tauri.conf.json` would offer the same update forever.
-- **MP3 metadata is copied as raw ID3 frames (unreleased).** `tags.rs` copies the ID3v2 frames byte for byte into MP3 and WAV
+- **MP3 metadata is copied as raw ID3 frames (0.6.0).** `tags.rs` copies the ID3v2 frames byte for byte into MP3 and WAV
   (`id3 ` chunk) instead of re-encoding them with the `id3` crate (MIT), whose decoder stops at the first damaged frame and
   merges duplicates. The crate is used only where decoding is needed: FLAC output, ID3v1-only files and the report. Frames
   tied to the old audio (ReplayGain, `RVA2`, `iTunNORM`, `iTunSMPB`, `MLLT`, ...) are dropped, since players would apply them to
