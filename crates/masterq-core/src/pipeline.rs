@@ -6,6 +6,7 @@ use crate::error::{Error, Result};
 use crate::measure::{measure, Loudness};
 use crate::preset::Preset;
 use crate::resample::resample;
+use crate::tags::{MetadataReport, SourceTags};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 
@@ -21,6 +22,8 @@ pub struct TrackReport {
     pub gain_applied_db: f64,
     /// Original sample rate when the track was resampled before mastering.
     pub resampled_from_hz: Option<u32>,
+    /// Metadata copied from an MP3 source; `None` if there was none or nothing was written.
+    pub metadata: Option<MetadataReport>,
     pub pass: bool,
 }
 
@@ -157,6 +160,7 @@ pub fn master_track(audio: &Audio, p: &Preset, name: &str) -> Result<(Audio, Tra
             true_peak_ceiling_dbtp: p.true_peak_dbtp,
             gain_applied_db: gain,
             resampled_from_hz: None,
+            metadata: None,
             pass,
         },
     ))
@@ -268,10 +272,11 @@ pub fn master_album(
         rep.resampled_from_hz = from;
         if !opts.dry_run {
             let stem = f.file_stem().unwrap().to_string_lossy();
-            encode::write(
+            rep.metadata = encode::write_with_tags(
                 &out_dir.join(format!("{stem}.{}", fmt.ext())),
                 &out,
                 &enc_opts,
+                SourceTags::read(f)?.as_ref(),
             )?;
         }
         if opts.concat {

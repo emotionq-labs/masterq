@@ -29,7 +29,7 @@ Cargo workspace, edition 2021, licence `MIT OR Apache-2.0`.
 
 Core modules (`crates/masterq-core/src`): `audio` (decode with symphonia, WAV via hound), `measure` (EBU R128 through
 `ebur128`: integrated LUFS, LRA, true peak), `dsp` (biquads, bass-mono, compressor, look-ahead limiter), `resample`
-(rubato), `encode` (FLAC via `flac-codec`; optional MP3), `preset` (YAML), `pipeline` (track and album mastering),
+(rubato), `encode` (FLAC via `flac-codec`; optional MP3), `tags` (metadata of MP3 sources), `preset` (YAML), `pipeline` (track and album mastering),
 `analysis` (analysis and rule-based recommendation).
 
 **Mastering chain:** high-pass → tilt EQ → bass-mono → compressor → loudness match → true-peak limiter → dither.
@@ -84,6 +84,11 @@ balanced (-12) and loud (-10). Recommendations are heuristics, not a trained mod
   `createUpdaterArtifacts` is in the separate `tauri.updater.conf.json`: in the main config it would make every build
   without the private key fail. The app version now comes only from the workspace `Cargo.toml`; a forgotten second
   copy in `tauri.conf.json` would offer the same update forever.
+- **MP3 metadata is copied as raw ID3 frames (unreleased).** `tags.rs` copies the ID3v2 frames byte for byte into MP3 and WAV
+  (`id3 ` chunk) instead of re-encoding them with the `id3` crate (MIT), whose decoder stops at the first damaged frame and
+  merges duplicates. The crate is used only where decoding is needed: FLAC output, ID3v1-only files and the report. Frames
+  tied to the old audio (ReplayGain, `RVA2`, `iTunNORM`, `iTunSMPB`, `MLLT`, ...) are dropped, since players would apply them to
+  the new master. If the frame list cannot be walked, the tag is copied whole. Only MP3 inputs are covered.
 - **Non-destructive by default.** Output goes to `mastered/`; the GUI refuses an output folder equal to the input folder.
 - **Unsigned distribution (for now).** There is no Apple Developer ID or Windows certificate. The macOS bundle is
   **ad-hoc signed** (`signingIdentity: "-"`): without it the bundle was only linker-signed, `codesign --verify` failed and

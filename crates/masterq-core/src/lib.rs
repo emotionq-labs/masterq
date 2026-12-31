@@ -8,6 +8,7 @@ pub mod measure;
 pub mod pipeline;
 pub mod preset;
 pub mod resample;
+pub mod tags;
 
 pub use analysis::{analyze, recommend, recommend_album, Analysis, Goal, Recommendation};
 pub use audio::{Audio, BitDepth};
@@ -17,6 +18,7 @@ pub use measure::{measure, Loudness};
 pub use pipeline::{master_album, master_track, AlbumOptions, AlbumReport, TrackReport};
 pub use preset::Preset;
 pub use resample::resample;
+pub use tags::{MetadataReport, SourceTags};
 
 #[cfg(test)]
 mod tests {

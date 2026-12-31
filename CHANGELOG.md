@@ -7,6 +7,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ## [Unreleased]
 
+### Added
+- Mastering an MP3 keeps its cover art and metadata, in the CLI and the desktop app, for single tracks and albums. MP3 and WAV
+  outputs carry the original ID3 frames unchanged; FLAC outputs get Vorbis comments and pictures. Values that describe the old
+  audio (ReplayGain, iTunes volume and gapless data, byte-position tables) are left out.
+- Track reports (`--json`) have a `metadata` field with the number of tags and pictures written and the frames that were
+  skipped; the CLI also prints a warning for skipped frames.
+
 ## [0.5.0] - 2026-12-22
 
 ### Added

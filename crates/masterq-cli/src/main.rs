@@ -2,7 +2,8 @@ use anyhow::{bail, Context, Result};
 use clap::{Parser, Subcommand};
 use masterq_core::{
     analyze, audio, encode, master_album, master_track, measure, pipeline::to_rate, recommend,
-    recommend_album, AlbumOptions, BitDepth, EncodeOptions, Goal, OutputFormat, Preset,
+    recommend_album, AlbumOptions, BitDepth, EncodeOptions, Goal, OutputFormat, Preset, SourceTags,
+    TrackReport,
 };
 use std::path::{Path, PathBuf};
 
@@ -142,6 +143,17 @@ fn load_preset(c: &Common) -> Result<Preset> {
     Ok(p)
 }
 
+/// Tell the user about source metadata the output format cannot hold.
+fn warn_skipped_metadata(rep: &TrackReport) {
+    if let Some(m) = rep.metadata.as_ref().filter(|m| !m.skipped.is_empty()) {
+        eprintln!(
+            "warning: {}: metadata not carried over: {}",
+            rep.file,
+            m.skipped.join(", ")
+        );
+    }
+}
+
 fn main() -> Result<()> {
     let cli = Cli::parse();
     match cli.cmd {
@@ -177,7 +189,9 @@ fn main() -> Result<()> {
             let (m, mut rep) = master_track(&a, &p, &input.file_name().unwrap().to_string_lossy())?;
             rep.resampled_from_hz = from;
             if !dry_run {
-                encode::write(
+                // Read before writing: --overwrite may replace a file that aliases the input.
+                let tags = SourceTags::read(&input)?;
+                rep.metadata = encode::write_with_tags(
                     &out,
                     &m,
                     &EncodeOptions {
@@ -186,7 +200,9 @@ fn main() -> Result<()> {
                         dither: p.dither,
                         mp3_kbps: p.mp3_kbps,
                     },
+                    tags.as_ref(),
                 )?;
+                warn_skipped_metadata(&rep);
             }
             if c.json {
                 println!(
@@ -240,6 +256,7 @@ fn main() -> Result<()> {
                 &AlbumOptions { concat, dry_run },
                 |i, n, name| eprintln!("[{i}/{n}] {name}"),
             )?;
+            rep.tracks.iter().for_each(warn_skipped_metadata);
             if c.json {
                 println!(
                     "{}",

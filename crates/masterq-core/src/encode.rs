@@ -1,6 +1,7 @@
 //! Output encoders: WAV (hound), FLAC (flac-codec, MIT/Apache-2.0) and optional MP3 (LAME, LGPL-3.0).
 use crate::audio::{self, Audio, BitDepth};
 use crate::error::{Error, Result};
+use crate::tags::{MetadataReport, SourceTags};
 use std::path::Path;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -39,14 +40,32 @@ pub struct EncodeOptions {
 }
 
 pub fn write(path: &Path, audio: &Audio, o: &EncodeOptions) -> Result<()> {
+    write_with_tags(path, audio, o, None).map(|_| ())
+}
+
+/// Like [`write`], and also store the source file's metadata. Reports what was carried over.
+pub fn write_with_tags(
+    path: &Path,
+    audio: &Audio,
+    o: &EncodeOptions,
+    tags: Option<&SourceTags>,
+) -> Result<Option<MetadataReport>> {
     match o.format {
-        OutputFormat::Wav => audio::write_wav(path, audio, o.depth, o.dither),
-        OutputFormat::Flac => write_flac(path, audio, o),
-        OutputFormat::Mp3 => write_mp3(path, audio, o.mp3_kbps),
+        OutputFormat::Wav => {
+            audio::write_wav(path, audio, o.depth, o.dither)?;
+            tags.map(|t| t.append_to_wav(path)).transpose()
+        }
+        OutputFormat::Flac => write_flac(path, audio, o, tags),
+        OutputFormat::Mp3 => write_mp3(path, audio, o.mp3_kbps, tags),
     }
 }
 
-fn write_flac(path: &Path, audio: &Audio, o: &EncodeOptions) -> Result<()> {
+fn write_flac(
+    path: &Path,
+    audio: &Audio,
+    o: &EncodeOptions,
+    tags: Option<&SourceTags>,
+) -> Result<Option<MetadataReport>> {
     use flac_codec::encode::{FlacChannelWriter, Options};
     let depth = match o.depth {
         BitDepth::B16 => BitDepth::B16,
@@ -65,15 +84,14 @@ fn write_flac(path: &Path, audio: &Audio, o: &EncodeOptions) -> Result<()> {
         std::fs::create_dir_all(p)?;
     }
     let err = |e: flac_codec::Error| Error::Encode(format!("flac: {e}"));
-    let mut w = FlacChannelWriter::create(
-        path,
-        Options::default().overwrite().no_seektable(),
-        audio.sample_rate,
-        bits,
-        nch as u8,
-        None,
-    )
-    .map_err(err)?;
+    let mut options = Options::default().overwrite().no_seektable();
+    let report = tags.map(|t| {
+        let (comment, pictures, report) = t.to_flac();
+        options.add_block(comment).add_blocks(pictures);
+        report
+    });
+    let mut w = FlacChannelWriter::create(path, options, audio.sample_rate, bits, nch as u8, None)
+        .map_err(err)?;
     let n = audio.frames();
     let step = 1 << 16;
     let mut off = 0;
@@ -83,18 +101,29 @@ fn write_flac(path: &Path, audio: &Audio, o: &EncodeOptions) -> Result<()> {
         w.write(chunk).map_err(err)?;
         off = end;
     }
-    w.finalize().map_err(err)
+    w.finalize().map_err(err)?;
+    Ok(report)
 }
 
 #[cfg(not(feature = "mp3"))]
-fn write_mp3(_path: &Path, _audio: &Audio, _kbps: u32) -> Result<()> {
+fn write_mp3(
+    _path: &Path,
+    _audio: &Audio,
+    _kbps: u32,
+    _tags: Option<&SourceTags>,
+) -> Result<Option<MetadataReport>> {
     Err(Error::Encode(
         "this build has no MP3 support; rebuild with `--features mp3` (links LAME, LGPL-3.0) or use --format flac|wav".into(),
     ))
 }
 
 #[cfg(feature = "mp3")]
-fn write_mp3(path: &Path, audio: &Audio, kbps: u32) -> Result<()> {
+fn write_mp3(
+    path: &Path,
+    audio: &Audio,
+    kbps: u32,
+    tags: Option<&SourceTags>,
+) -> Result<Option<MetadataReport>> {
     use mp3lame_encoder::{Bitrate, Builder, DualPcm, FlushNoGap, MonoPcm};
     let err = |m: &str, e: String| Error::Encode(format!("mp3 {m}: {e}"));
     let nch = audio.channels.len();
@@ -150,6 +179,7 @@ fn write_mp3(path: &Path, audio: &Audio, kbps: u32) -> Result<()> {
     if let Some(p) = path.parent() {
         std::fs::create_dir_all(p)?;
     }
+    let report = tags.map(|t| t.wrap_mp3(&mut out));
     std::fs::write(path, out)?;
-    Ok(())
+    Ok(report)
 }

@@ -54,6 +54,11 @@ masterq preset list
 **Output formats:** `wav` (default), `flac`, and `mp3`. MP3 uses LAME (LGPL-3.0), so it is an opt-in
 build feature and is not in the prebuilt binaries: `cargo install --git https://github.com/emotionq-labs/masterq masterq-cli --features mp3`.
 
+**Metadata:** mastering an MP3 keeps its cover art and tags (title, artist, album, lyrics, ...) in every output format. MP3 and
+WAV get the original ID3 frames unchanged; FLAC gets them as Vorbis comments and pictures, and the CLI warns about frames
+FLAC cannot hold (e.g. synchronised lyrics). ReplayGain, iTunes volume/gapless data and byte-position tables are left out because
+they describe the old audio. The continuous file of `album --concat` has no tags.
+
 **Sample rate:** by default each track keeps its own rate. `--sample-rate N` (or `sample_rate:` in a preset) converts
 to `N` Hz *before* the DSP chain, so the true-peak limiter guards the final signal. `album --concat` with mixed rates
 automatically converts every track to the highest rate found.
