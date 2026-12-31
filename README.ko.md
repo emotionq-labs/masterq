@@ -21,9 +21,9 @@ Rust로 만든 크로스플랫폼(macOS · Windows · Linux) 음원 마스터링
 
 ```bash
 # 예: macOS Apple Silicon
-gh release download v0.5.0 -R emotionq-labs/masterq -p "*aarch64-apple-darwin.tar.gz*"
-shasum -a 256 -c masterq-v0.5.0-aarch64-apple-darwin.tar.gz.sha256
-tar xzf masterq-v0.5.0-aarch64-apple-darwin.tar.gz
+gh release download v0.6.0 -R emotionq-labs/masterq -p "*aarch64-apple-darwin.tar.gz*"
+shasum -a 256 -c masterq-v0.6.0-aarch64-apple-darwin.tar.gz.sha256
+tar xzf masterq-v0.6.0-aarch64-apple-darwin.tar.gz
 ```
 
 바이너리는 아직 코드 서명되지 않았습니다. 브라우저로 받은 바이너리를 macOS가 막으면
@@ -51,6 +51,11 @@ masterq preset list
 
 **출력 형식:** `wav`(기본), `flac`, `mp3`. MP3는 LAME(LGPL-3.0)을 쓰므로 선택 빌드 기능이며 빌드된 바이너리에는
 포함되지 않습니다: `cargo install --git https://github.com/emotionq-labs/masterq masterq-cli --features mp3`
+
+**메타데이터:** MP3를 마스터링하면 커버 이미지와 태그(제목·아티스트·앨범·가사 등)를 모든 출력 형식에서 유지합니다. MP3와 WAV에는
+원본 ID3 프레임을 그대로 넣고, FLAC에는 Vorbis comment와 picture로 변환해 넣습니다. FLAC에 담을 수 없는 프레임(예: 싱크 가사)은
+CLI가 경고로 알려 줍니다. ReplayGain, iTunes 음량·gapless 정보, 바이트 위치 표는 이전 오디오를 설명하는 값이라 제외합니다.
+`album --concat`의 연속 파일에는 태그를 넣지 않습니다.
 
 **샘플레이트:** 기본은 트랙별 원본 레이트를 유지합니다. `--sample-rate N`(또는 프리셋의 `sample_rate:`)을 주면 DSP 체인
 *앞에서* `N` Hz로 변환하므로 true-peak 리미터가 최종 신호를 보호합니다. 레이트가 섞인 앨범을 `--concat`하면

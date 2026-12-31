@@ -1671,6 +1671,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "id3"
+version = "1.17.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "44febd8f23d10b940f3d1e90bc197696e5b2f585fff76083129f98b114cf1f08"
+dependencies = [
+ "bitflags 2.13.2",
+ "byteorder",
+ "flate2",
+]
+
+[[package]]
 name = "ident_case"
 version = "1.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2096,7 +2107,7 @@ dependencies = [
 
 [[package]]
 name = "masterq-cli"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -2107,13 +2118,14 @@ dependencies = [
 
 [[package]]
 name = "masterq-core"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "audioadapter",
  "audioadapter-buffers",
  "ebur128",
  "flac-codec",
  "hound",
+ "id3",
  "mp3lame-encoder",
  "rubato",
  "serde",
@@ -2125,7 +2137,7 @@ dependencies = [
 
 [[package]]
 name = "masterq-gui"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "masterq-core",
  "serde",
