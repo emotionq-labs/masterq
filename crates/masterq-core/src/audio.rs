@@ -25,6 +25,19 @@ impl Audio {
     pub fn frames(&self) -> usize {
         self.channels.first().map_or(0, |c| c.len())
     }
+    /// Peak level (0 to 1 is silence to full scale) of `bins` equal slices, over all channels.
+    pub fn waveform(&self, bins: usize) -> Vec<f32> {
+        let n = self.frames();
+        (0..bins)
+            .map(|b| {
+                let (start, end) = (b * n / bins, (b + 1) * n / bins);
+                self.channels
+                    .iter()
+                    .flat_map(|c| &c[start..end])
+                    .fold(0f32, |max, s| max.max(s.abs()))
+            })
+            .collect()
+    }
     pub fn duration_secs(&self) -> f64 {
         self.frames() as f64 / self.sample_rate.max(1) as f64
     }
@@ -105,6 +118,12 @@ pub fn probe_sample_rate(path: &Path) -> Result<u32> {
 }
 
 pub fn read(path: &Path) -> Result<Audio> {
+    read_with_progress(path, |_| {})
+}
+
+/// Like [`read`], calling `progress` with the decoded share of the file (0 to 1). Files that do not
+/// state their length report nothing until the end.
+pub fn read_with_progress(path: &Path, mut progress: impl FnMut(f64)) -> Result<Audio> {
     use symphonia::core::codecs::audio::AudioDecoderOptions;
     use symphonia::core::errors::Error as SErr;
     use symphonia::core::formats::probe::Hint;
@@ -138,6 +157,7 @@ pub fn read(path: &Path) -> Result<Audio> {
         .make_audio_decoder(params, &AudioDecoderOptions::default())
         .map_err(|e| Error::Decode(e.to_string()))?;
     let track_id = track.id;
+    let total = track.num_frames.filter(|&n| n > 0);
 
     let mut sample_rate = 0u32;
     let mut chans: Vec<Vec<f32>> = Vec::new();
@@ -166,6 +186,9 @@ pub fn read(path: &Path) -> Result<Audio> {
                         chans[c].push(*s);
                     }
                 }
+                if let Some(total) = total {
+                    progress((chans[0].len() as f64 / total as f64).min(1.0));
+                }
             }
             Err(SErr::DecodeError(_)) => continue,
             Err(e) => return Err(Error::Decode(e.to_string())),
@@ -177,6 +200,7 @@ pub fn read(path: &Path) -> Result<Audio> {
             path.display()
         )));
     }
+    progress(1.0);
     Ok(Audio {
         sample_rate,
         channels: chans,

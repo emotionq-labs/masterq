@@ -124,7 +124,7 @@ fn write_mp3(
     kbps: u32,
     tags: Option<&SourceTags>,
 ) -> Result<Option<MetadataReport>> {
-    use mp3lame_encoder::{Bitrate, Builder, DualPcm, FlushNoGap, MonoPcm};
+    use mp3lame_encoder::{Bitrate, Builder, DualPcm, FlushGap, MonoPcm};
     let err = |m: &str, e: String| Error::Encode(format!("mp3 {m}: {e}"));
     let nch = audio.channels.len();
     if nch > 2 {
@@ -174,8 +174,15 @@ fn write_mp3(
         )
         .map_err(|e| err("encode", format!("{e:?}")))?;
     }
-    enc.flush_to_vec::<FlushNoGap>(&mut out)
+    // Pads the last frame, so the end of the audio is not lost.
+    enc.flush_to_vec::<FlushGap>(&mut out)
         .map_err(|e| err("flush", format!("{e:?}")))?;
+    // LAME starts the stream with an empty frame reserved for its info tag. The tag holds the encoder
+    // delay and padding; without it players start the track about 50 ms late.
+    let mut tag = Vec::with_capacity(enc.lame_tag_size());
+    if enc.lame_tag_encode_to_vec(&mut tag).is_some() && tag.len() <= out.len() {
+        out[..tag.len()].copy_from_slice(&tag);
+    }
     if let Some(p) = path.parent() {
         std::fs::create_dir_all(p)?;
     }

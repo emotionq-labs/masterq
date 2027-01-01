@@ -7,6 +7,36 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ## [Unreleased]
 
+## [0.7.0] - 2027-01-01
+
+### Added
+- The desktop app shows the waveform of the selected track, before and after mastering.
+- The desktop app plays the selected track: the original before mastering, and either one afterwards. Click a waveform to play from
+  that place. *Sync position* keeps both at the same moment when you switch, and *Equal loudness* plays them equally loud.
+- MP3 output (LAME, LGPL) is part of the prebuilt CLI binaries and the desktop app; the licence texts come with them in
+  `licenses/`. In the app you can choose whether to keep the cover art and metadata of MP3 sources. Builds from source still need
+  `--features mp3`.
+- `--no-metadata` and the preset value `keep_metadata` turn off copying metadata in the CLI.
+
+### Changed
+- The desktop app has a new layout: the track list on the left, the selected track in the middle with its waveform and loudness
+  before and after, and the settings on the right. Each part scrolls by itself, so the *Master* button stays visible.
+  Opening a file, analyzing, mastering and errors have their own screens or messages, and the window opens larger.
+- Theme and update settings moved to the preferences button at the top right.
+- In advanced mode, *Start from* picks a recommendation or a preset; it replaces the separate goal, preset and
+  *Use recommendation* controls.
+- After a run, the app tells you when settings have changed since that result.
+- While a file or folder is analyzed, the app shows the overall progress as a percentage and a line that moves across the
+  waveform like a player.
+
+### Fixed
+- MP3 output started about 50 ms late and lost the same amount at the end. Files now carry the LAME info tag, so they have the
+  exact length of the source and play without a gap.
+
+### Known limitations
+- Playback has not been tried on real Windows and Linux machines yet. On Linux it needs GStreamer: the AppImage bundles it, the
+  `.deb` installs its plugins.
+
 ## [0.6.0] - 2026-12-31
 
 ### Added

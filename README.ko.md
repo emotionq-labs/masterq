@@ -21,9 +21,9 @@ Rust로 만든 크로스플랫폼(macOS · Windows · Linux) 음원 마스터링
 
 ```bash
 # 예: macOS Apple Silicon
-gh release download v0.6.0 -R emotionq-labs/masterq -p "*aarch64-apple-darwin.tar.gz*"
-shasum -a 256 -c masterq-v0.6.0-aarch64-apple-darwin.tar.gz.sha256
-tar xzf masterq-v0.6.0-aarch64-apple-darwin.tar.gz
+gh release download v0.7.0 -R emotionq-labs/masterq -p "*aarch64-apple-darwin.tar.gz*"
+shasum -a 256 -c masterq-v0.7.0-aarch64-apple-darwin.tar.gz.sha256
+tar xzf masterq-v0.7.0-aarch64-apple-darwin.tar.gz
 ```
 
 바이너리는 아직 코드 서명되지 않았습니다. 브라우저로 받은 바이너리를 macOS가 막으면
@@ -49,13 +49,14 @@ masterq track song.wav --sample-rate 48000      # 마스터링 전에 48 kHz로 
 masterq preset list
 ```
 
-**출력 형식:** `wav`(기본), `flac`, `mp3`. MP3는 LAME(LGPL-3.0)을 쓰므로 선택 빌드 기능이며 빌드된 바이너리에는
-포함되지 않습니다: `cargo install --git https://github.com/emotionq-labs/masterq masterq-cli --features mp3`
+**출력 형식:** `wav`(기본), `flac`, `mp3`. MP3는 LAME(LGPL)을 씁니다. 0.7.0부터 빌드된 바이너리와 설치 파일에
+포함되며, 소스에서 빌드할 때는 직접 켜야 합니다:
+`cargo install --git https://github.com/emotionq-labs/masterq masterq-cli --features mp3`
 
 **메타데이터:** MP3를 마스터링하면 커버 이미지와 태그(제목·아티스트·앨범·가사 등)를 모든 출력 형식에서 유지합니다. MP3와 WAV에는
 원본 ID3 프레임을 그대로 넣고, FLAC에는 Vorbis comment와 picture로 변환해 넣습니다. FLAC에 담을 수 없는 프레임(예: 싱크 가사)은
 CLI가 경고로 알려 줍니다. ReplayGain, iTunes 음량·gapless 정보, 바이트 위치 표는 이전 오디오를 설명하는 값이라 제외합니다.
-`album --concat`의 연속 파일에는 태그를 넣지 않습니다.
+`--no-metadata`(또는 프리셋의 `keep_metadata: false`)를 주면 태그 없이 저장합니다. `album --concat`의 연속 파일에는 태그를 넣지 않습니다.
 
 **샘플레이트:** 기본은 트랙별 원본 레이트를 유지합니다. `--sample-rate N`(또는 프리셋의 `sample_rate:`)을 주면 DSP 체인
 *앞에서* `N` Hz로 변환하므로 true-peak 리미터가 최종 신호를 보호합니다. 레이트가 섞인 앨범을 `--concat`하면
@@ -79,19 +80,26 @@ CLI, 코어, 그리고 첫 데스크톱 GUI(Tauri, `crates/masterq-gui`)가 구�
   ceiling, 하이패스, 틸트, 저역 모노, 컴프레서, 리미터, 페이드, 앨범 간격, 편차 허용치를 다룹니다. 바꾼 값은 강조되고 되돌릴 수
   있습니다.
 
-출력 포맷, 비트 심도, 샘플레이트, 디더는 두 모드에서 모두 고를 수 있습니다. 원본은 수정하지 않으며, 결과는 입력 옆의
-`mastered/`(또는 직접 고른 폴더, 단 입력 폴더 자체는 불가)에 저장됩니다. 상단의 테마 설정에서 **System**(OS 설정을 따름, 기본값), **Light**, **Dark**를 고를 수 있습니다.
-파형 보기와 라우드니스 보정 A/B 청취는 아직 없습니다.
+출력 포맷, 비트 심도, 샘플레이트, 디더는 두 모드에서 모두 고를 수 있습니다. MP3를 고르면 MP3 원본의 커버 이미지와 메타데이터를 유지할지 정하는 옵션이 나타납니다. 원본은 수정하지 않으며, 결과는 입력 옆의
+`mastered/`(또는 직접 고른 폴더, 단 입력 폴더 자체는 불가)에 저장됩니다. 트랙 목록에서 트랙을 고르면 마스터링 전후의 파형과 라우드니스를 볼 수 있습니다.
+오른쪽 위 환경설정 버튼에서 테마를 **System**(OS 설정을 따름, 기본값), **Light**, **Dark** 중에 고를 수 있습니다.
+
+**듣기:** 파형 아래의 버튼으로 선택한 트랙을 재생하거나, 파형을 클릭(또는 드래그)해 그 위치부터 재생합니다. 마스터링 전에는 원본만
+들을 수 있고, 마스터링 후에는 재생 중에도 *Original*과 *Mastered*를 바꿔 들을 수 있습니다.
+- **Sync position**(기본 켜짐): 둘이 재생 위치를 공유하므로, 바꿔도 같은 순간에서 이어집니다. 끄면 각자 위치를 따로 기억합니다.
+- **Equal loudness**(기본 켜짐): 더 큰 쪽을 낮춰 음량을 맞춥니다. 단지 소리가 커서 좋게 들리는 일을 막습니다. 실제 음량을 들으려면
+  끄세요. 재생에만 적용됩니다.
 
 ```bash
 cargo run -p masterq-gui --release     # 소스에서 실행
+cargo run -p masterq-gui --release --features mp3   # MP3 출력 포함(LAME, LGPL)
 ```
 
 ### 업데이트
 
 데스크톱 앱은 시작할 때 GitHub Releases에서 새 버전을 확인하고 설치를 제안합니다. *Install and restart*를 누르기 전에는 아무것도
-내려받지 않습니다. 업데이트 파일은 서명되어 있고, 설치 전에 검증합니다. 확인할 때는 GitHub에서 작은 파일 하나만 요청하며, 창 아래쪽에서
-끌 수 있습니다. 0.4.0까지의 버전에는 업데이트 기능이 없으므로 0.5.0 이상을 한 번 직접 설치해야 합니다. `.deb`로 설치했다면 관리자 암호를
+내려받지 않습니다. 업데이트 파일은 서명되어 있고, 설치 전에 검증합니다. 확인할 때는 GitHub에서 작은 파일 하나만 요청하며, 오른쪽 위
+환경설정에서 끌 수 있습니다. 0.4.0까지의 버전에는 업데이트 기능이 없으므로 0.5.0 이상을 한 번 직접 설치해야 합니다. `.deb`로 설치했다면 관리자 암호를
 묻습니다. 소스에서 실행한 앱은 업데이트를 확인하지 않습니다.
 
 ### GUI 설치
@@ -127,5 +135,7 @@ Linux에서 GUI를 소스로 빌드하려면 먼저 WebKitGTK 개발 패키지�
 ## 라이선스
 
 [Apache License 2.0](LICENSE-APACHE) 또는 [MIT license](LICENSE-MIT) 중 원하는 쪽을 선택해 사용할 수 있습니다.
+
+빌드된 바이너리와 설치 파일에는 MP3 인코더 LAME(LGPL)도 들어 있습니다. [`licenses/`](licenses/README.ko.md)를 보세요.
 
 명시적으로 달리 밝히지 않는 한, 이 프로젝트에 포함하려고 의도적으로 제출한 기여물은 추가 조건 없이 위와 같이 이중 라이선스됩니다.

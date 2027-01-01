@@ -5,7 +5,7 @@
 use crate::audio::Audio;
 use crate::dsp;
 use crate::error::Result;
-use crate::measure::{measure, Loudness};
+use crate::measure::{measure_with_progress, Loudness};
 use crate::preset::Preset;
 use serde::Serialize;
 
@@ -86,17 +86,38 @@ fn lowpassed(x: &[f32], fs: f64, f0: f64) -> Vec<f32> {
 }
 
 pub fn analyze(audio: &Audio, name: &str) -> Result<Analysis> {
+    analyze_with_progress(audio, name, |_| {})
+}
+
+/// Share of the analysis time that loudness measurement takes; the band filters take the rest.
+const MEASURE_SHARE: f64 = 0.45;
+
+/// Like [`analyze`], calling `progress` with the finished share of the work (0 to 1).
+pub fn analyze_with_progress(
+    audio: &Audio,
+    name: &str,
+    mut progress: impl FnMut(f64),
+) -> Result<Analysis> {
     let fs = audio.sample_rate as f64;
     let n = audio.frames();
-    let loud = measure(audio)?;
+    let loud = measure_with_progress(audio, |p| progress(p * MEASURE_SHARE))?;
     // Mono mix for spectral bands.
     let nch = audio.channels.len();
     let mono: Vec<f32> = (0..n)
         .map(|i| audio.channels.iter().map(|c| c[i]).sum::<f32>() / nch as f32)
         .collect();
-    let lp30 = lowpassed(&mono, fs, 30.0);
-    let lp120 = lowpassed(&mono, fs, 120.0);
-    let lp4k = lowpassed(&mono, fs, 4000.0);
+    // Three filters on the mono mix, and one per channel for stereo.
+    let filters = if nch == 2 { 5.0 } else { 3.0 };
+    let mut filtered = 0.0;
+    let mut lowpass = |x: &[f32], f0: f64| {
+        let y = lowpassed(x, fs, f0);
+        filtered += 1.0;
+        progress(MEASURE_SHARE + (1.0 - MEASURE_SHARE) * filtered / filters);
+        y
+    };
+    let lp30 = lowpass(&mono, 30.0);
+    let lp120 = lowpass(&mono, 120.0);
+    let lp4k = lowpass(&mono, 4000.0);
     let e_total = energy(&mono).max(1e-20);
     let e_sub = energy(&lp30);
     let e_low = (0..n)
@@ -112,8 +133,8 @@ pub fn analyze(audio: &Audio, name: &str) -> Result<Analysis> {
     let (low_side_db, correlation) = if nch == 2 {
         let l = &audio.channels[0];
         let r = &audio.channels[1];
-        let ll = lowpassed(l, fs, 120.0);
-        let lr = lowpassed(r, fs, 120.0);
+        let ll = lowpass(l, 120.0);
+        let lr = lowpass(r, 120.0);
         let side: f64 = (0..n)
             .map(|i| (((ll[i] - lr[i]) * 0.5) as f64).powi(2))
             .sum();

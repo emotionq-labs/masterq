@@ -6,6 +6,7 @@
 //! Frames that describe the *old audio data* (ReplayGain, iTunes volume and gapless info, seek
 //! tables) are left out: they are wrong after mastering, and players would act on them.
 use crate::error::{Error, Result};
+use crate::preset::Preset;
 use flac_codec::metadata as flac;
 use id3::frame::Content;
 use id3::{Tag, TagLike, Version};
@@ -56,6 +57,15 @@ impl SourceTags {
             (None, None) => return Ok(None),
         };
         Ok(Some(Self { v2, v1 }))
+    }
+
+    /// The tags to copy from `path` to its master: none if the preset turns metadata off.
+    pub fn read_for(path: &Path, preset: &Preset) -> Result<Option<Self>> {
+        if preset.keep_metadata {
+            Self::read(path)
+        } else {
+            Ok(None)
+        }
     }
 
     /// Decode the frames. A damaged frame ends the list early (`false`) instead of failing.
@@ -677,5 +687,15 @@ mod tests {
         let got = Tag::read_from_path(out.join("01_a.mp3")).unwrap();
         assert_eq!(got.pictures().next().unwrap().data, PNG);
         assert!(audio::read(&out.join("01_a.mp3")).unwrap().frames() > 48_000 * 3);
+
+        // Turned off: the output is plain audio without any tag.
+        let p = crate::Preset {
+            keep_metadata: false,
+            ..p
+        };
+        let bare = d.path().join("bare");
+        let rep = crate::master_album(d.path(), &bare, &p, &opts, |_, _, _| {}).unwrap();
+        assert_eq!(rep.tracks[0].metadata, None);
+        assert!(Tag::read_from_path(bare.join("01_a.mp3")).is_err());
     }
 }

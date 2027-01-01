@@ -21,6 +21,11 @@ fn lin_to_db(x: f64) -> f64 {
 }
 
 pub fn measure(audio: &Audio) -> Result<Loudness> {
+    measure_with_progress(audio, |_| {})
+}
+
+/// Like [`measure`], calling `progress` with the measured share of the audio (0 to 1).
+pub fn measure_with_progress(audio: &Audio, mut progress: impl FnMut(f64)) -> Result<Loudness> {
     let ch = audio.channels.len() as u32;
     let mut m = EbuR128::new(
         ch,
@@ -28,9 +33,16 @@ pub fn measure(audio: &Audio) -> Result<Loudness> {
         Mode::I | Mode::LRA | Mode::TRUE_PEAK | Mode::SAMPLE_PEAK,
     )
     .map_err(|e| Error::Measure(e.to_string()))?;
-    let planar: Vec<&[f32]> = audio.channels.iter().map(|c| c.as_slice()).collect();
-    m.add_frames_planar_f32(&planar)
-        .map_err(|e| Error::Measure(e.to_string()))?;
+    // One second at a time. The meter keeps its state between calls, so the result is the same.
+    let frames = audio.frames();
+    let step = (audio.sample_rate as usize).max(1);
+    for start in (0..frames).step_by(step) {
+        let end = (start + step).min(frames);
+        let planar: Vec<&[f32]> = audio.channels.iter().map(|c| &c[start..end]).collect();
+        m.add_frames_planar_f32(&planar)
+            .map_err(|e| Error::Measure(e.to_string()))?;
+        progress(end as f64 / frames as f64);
+    }
     let integrated = m
         .loudness_global()
         .map_err(|e| Error::Measure(e.to_string()))?;

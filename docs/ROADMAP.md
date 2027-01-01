@@ -2,7 +2,7 @@
 
 **English** · [한국어](ROADMAP.ko.md)
 
-Status as of **2026-12-31** (latest release `v0.6.0`). For what already exists and why it was built
+Status as of **2027-01-01** (latest release `v0.7.0`). For what already exists and why it was built
 this way, read [HISTORY.md](HISTORY.md) first. Items are ordered by priority inside each group; none of them is
 promised for a specific version. When you finish one, move it to `HISTORY.md` (as a release entry) and delete it here.
 
@@ -46,15 +46,6 @@ promised for a specific version. When you finish one, move it to `HISTORY.md` (a
   every `.sha256`) are not all present before `gh release create`. Keep the pre-release rule: no `.msi` for `v*-*` tags.
 
 ## 2. Product features
-
-### R5. GUI: waveform view and loudness-matched A/B listening
-- **Why:** the largest gap in the GUI since 0.2.0 (see `CHANGELOG.md` known limitations). Judging a master by numbers alone is
-  not enough; A/B must compare original and mastered at **equal loudness**, otherwise the louder one always sounds better.
-- **Constraints:** the frontend is plain HTML/JS with no Node build step and a strict CSP (`default-src 'self'`); all audio
-  work stays in `masterq-core` behind the commands in `crates/masterq-gui/src/lib.rs`. Decide first how audio reaches the
-  webview (decoded peaks for drawing; a playback path for A/B, in Rust or Web Audio) and how gain matching is applied.
-- **Done when:** a loaded file shows a waveform, the mastered result can be played and switched with the original
-  without a level jump, and the behaviour is documented in both READMEs.
 
 ### R6. DSP: parametric EQ
 - **Why:** the chain only has a high-pass and a single tilt EQ (`tilt_db`). Real mastering needs a few peaking/shelving bands.

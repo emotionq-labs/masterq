@@ -2,8 +2,8 @@
 
 **English** · [한국어](HISTORY.ko.md)
 
-What has been built so far, why it was built that way, and what is non-obvious. Status as of **2026-12-31**: latest
-release `v0.6.0` (cover art and metadata of MP3 sources are kept). The exact per-version change list is in
+What has been built so far, why it was built that way, and what is non-obvious. Status as of **2027-01-01**: latest
+release `v0.7.0` (Studio layout, A/B listening and MP3 output in the releases). The exact per-version change list is in
 [CHANGELOG.md](../CHANGELOG.md); what comes next is in [ROADMAP.md](ROADMAP.md).
 
 ## What MasterQ is
@@ -57,12 +57,19 @@ balanced (-12) and loud (-10). Recommendations are heuristics, not a trained mod
 | 0.4.0 | 2026-12-14 | GUI theme setting (System / Light / Dark) and the MasterQ logo in the app header. |
 | 0.5.0 | 2026-12-22 | GUI auto and advanced modes with every mastering value adjustable, and signed in-app updates. |
 | 0.6.0 | 2026-12-31 | Mastering an MP3 keeps its cover art and tags in MP3, WAV and FLAC output. |
+| 0.7.0 | 2027-01-01 | GUI Studio layout, waveforms, loudness-matched A/B listening and real analysis progress; MP3 output in the release binaries. |
 
 ## Decisions and why
 
 - **Own DSP, no ffmpeg.** One self-contained binary per platform and results that tests can pin down.
-- **LAME stays out of default builds.** MP3 needs LAME (LGPL-3.0); it is behind the opt-in `mp3` feature and excluded from
-  release binaries and from the GUI. Do not add dependencies with incompatible licences to the default build.
+- **LAME is in the releases, not in default builds** (owner's decision, 2027-01-01). MP3 needs LAME (LGPL), behind the `mp3`
+  feature. Until 0.6.0 release binaries left it out; now `release.yml` builds the CLI and the installers with `--features mp3`,
+  because MP3 output is a basic expectation of a desktop app. In return every archive and installer carries `licenses/` (licence
+  texts and how to rebuild with a changed LAME), and the app names LAME in its preferences. The default build stays
+  MIT/Apache-2.0 only; do not add other incompatible licences.
+- **MP3 needs LAME's info tag.** LAME starts the stream with an empty frame reserved for it. Without the tag and a full flush
+  (`FlushGap`), the audio came out 2257 samples late and the end was cut. `mp3_has_no_delay_and_keeps_the_end` guards this; A/B
+  sync depends on it.
 - **Tauri with a static frontend.** No Node toolchain or bundler to maintain; the CSP is `default-src 'self'`.
 - **GUI theme is resolved in JavaScript.** `ui/theme.js` puts the effective `light`/`dark` value on `<html data-theme>`, so
   the CSS and the logo never use `prefers-color-scheme` (a manual choice must beat the OS). It is a separate file loaded in
@@ -74,6 +81,21 @@ balanced (-12) and loud (-10). Recommendations are heuristics, not a trained mod
   because decoding is slow and the rules are cheap. Delivery choices (format, bit depth, sample rate, dither) are shared
   by both modes and never overwritten by a preset. Slider ranges live in `GROUPS` in `ui/app.js`; a new preset
   field needs an entry there.
+- **GUI layout: Studio (0.7.0).** Track list, selected track, settings. It was chosen over a goal-first and a
+  signal-chain layout because it has room for waveforms and A/B listening. The two lanes (`.lanes` in
+  `ui/index.html`) draw peaks from `Audio::waveform`, sent as `waveforms` next to the analysis and the report (not in the CLI's JSON). The panes scroll, not the page, so the run bar is always visible.
+  `render()` in `ui/app.js` redraws everything from `state`. A finished result stays on screen when settings change and is
+  marked out of date. Inter and Space Grotesk (OFL 1.1, Latin subsets, licences in `ui/fonts/`) are bundled because the
+  CSP allows no remote fonts; other scripts use the system font.
+- **A/B playback uses Web Audio** (`ui/player.js`), as in `lyricq`, whose measurements showed that an `<audio>` element only guesses
+  its position. Rust decodes (`pcm`, 16-bit, binary IPC, hence `connect-src ipc:` in the CSP), so every format plays in every
+  WebView and lines up with the waveform. Switching schedules the new sound on the same clock. Only the selected track is
+  in memory, loaded on the first play (about 23 MB per minute of 48 kHz stereo and side). Equal loudness only attenuates. WebKitGTK plays through GStreamer, so
+  the AppImage bundles it (`bundleMediaFramework`) and the `.deb` depends on its plugins.
+- **Analysis progress is measured, not animated.** Core has `read_with_progress`, `measure_with_progress` and
+  `analyze_with_progress`; `ops::analyze_path` weighs files by size and emits `load://progress`. The shares per stage
+  (`DECODE_SHARE`, `MEASURE_SHARE`) come from release-build timings; debug builds spend far longer in the loudness part.
+  The waveform on that screen is decorative.
 - **In-app updates (0.5.0).** `tauri-plugin-updater` reads `releases/latest/download/latest.json`; pre-releases are
   never "latest", so they are not offered. The user always confirms the install, and it is blocked while a run is active. The
   updater has its own signing key, separate from OS code signing, so it works without an Apple or Windows certificate.
@@ -131,6 +153,8 @@ balanced (-12) and loud (-10). Recommendations are heuristics, not a trained mod
   been checked on Windows or Linux.
 - **GUI auto/advanced modes:** checked in a browser with a mocked Tauri API, and `load` by a unit test; both modes also
   ran in a packaged macOS arm64 test build. Not checked on Windows or Linux.
+- **GUI Studio layout:** checked in Chromium with a mocked Tauri API, from 820 x 600 up. Not yet checked in the packaged app
+  or in the WebViews of Windows and Linux.
 - **In-app updates:** the full cycle (check, signature, replace, restart) ran on macOS arm64 with two test builds and a local
   server; a modified file and a wrong version were rejected. Windows, Linux and the published `latest.json` are not
   checked yet.
