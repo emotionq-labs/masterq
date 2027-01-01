@@ -51,13 +51,14 @@ masterq track song.wav --sample-rate 48000      # resample to 48 kHz before mast
 masterq preset list
 ```
 
-**Output formats:** `wav` (default), `flac`, and `mp3`. MP3 uses LAME (LGPL-3.0), so it is an opt-in
-build feature and is not in the prebuilt binaries: `cargo install --git https://github.com/emotionq-labs/masterq masterq-cli --features mp3`.
+**Output formats:** `wav` (default), `flac`, and `mp3`. MP3 uses LAME (LGPL). The prebuilt binaries and
+installers include it from the release after 0.6.0; when building from source it is opt-in:
+`cargo install --git https://github.com/emotionq-labs/masterq masterq-cli --features mp3`.
 
 **Metadata:** mastering an MP3 keeps its cover art and tags (title, artist, album, lyrics, ...) in every output format. MP3 and
 WAV get the original ID3 frames unchanged; FLAC gets them as Vorbis comments and pictures, and the CLI warns about frames
 FLAC cannot hold (e.g. synchronised lyrics). ReplayGain, iTunes volume/gapless data and byte-position tables are left out because
-they describe the old audio. The continuous file of `album --concat` has no tags.
+they describe the old audio. `--no-metadata` (or `keep_metadata: false` in a preset) writes files without tags. The continuous file of `album --concat` has no tags.
 
 **Sample rate:** by default each track keeps its own rate. `--sample-rate N` (or `sample_rate:` in a preset) converts
 to `N` Hz *before* the DSP chain, so the true-peak limiter guards the final signal. `album --concat` with mixed rates
@@ -81,19 +82,26 @@ analysis, choose the settings, and master with a progress bar. There are two mod
   loudness, true-peak ceiling, high-pass, tilt, bass mono, compressor, limiter, fades, album gap and match tolerance.
   Changed values are highlighted and can be undone.
 
-Output format, bit depth, sample rate and dither are available in both modes. Originals are never modified; output goes to `mastered/` next to the input (or a folder you choose, never the input folder itself).
-The header has a theme setting: **System** (follows the OS, the default), **Light** or **Dark**.
-Waveform view and loudness-matched A/B listening are not implemented yet.
+Output format, bit depth, sample rate and dither are available in both modes. Choosing MP3 shows an option to keep or drop the cover art and metadata of MP3 sources. Originals are never modified; output goes to `mastered/` next to the input (or a folder you choose, never the input folder itself).
+The track list shows every track; select one to see its waveform and loudness before and after mastering.
+The preferences button at the top right has the theme: **System** (follows the OS, the default), **Light** or **Dark**.
+
+**Listening:** play the selected track with the button below the waveforms, or click (or drag on) a waveform to play from that
+place. Before mastering you hear the original; afterwards you can switch between *Original* and *Mastered* while it plays.
+- **Sync position** (on by default): both share one position, so switching continues at the same moment. Off: each keeps its own.
+- **Equal loudness** (on by default): the louder one is turned down to match the other, so louder does not simply sound better.
+  Turn it off to hear the real levels. It only affects playback.
 
 ```bash
 cargo run -p masterq-gui --release     # run from source
+cargo run -p masterq-gui --release --features mp3   # with MP3 output (LAME, LGPL)
 ```
 
 ### Updates
 
 When it starts, the desktop app checks GitHub Releases for a new version and offers to install it; nothing is downloaded
 until you click *Install and restart*. Update files are signed and verified before they are installed. The check
-only requests a small file from GitHub, and you can turn it off at the bottom of the window. Versions up to 0.4.0 have no
+only requests a small file from GitHub, and you can turn it off in the preferences (top right). Versions up to 0.4.0 have no
 updater: install 0.5.0 or later by hand once. A `.deb` install asks for your administrator password.
 An app run from source does not check for updates.
 
@@ -131,5 +139,7 @@ To build the GUI from source on Linux you need the WebKitGTK development package
 ## License
 
 Licensed under either of [Apache License 2.0](LICENSE-APACHE) or [MIT license](LICENSE-MIT) at your option.
+
+The prebuilt binaries and installers also contain the MP3 encoder LAME (LGPL); see [`licenses/`](licenses/README.md).
 
 Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in this project shall be dual licensed as above, without any additional terms or conditions.

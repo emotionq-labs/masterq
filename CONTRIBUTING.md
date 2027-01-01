@@ -68,7 +68,7 @@ cargo test --workspace
 `crates/masterq-gui` is a Tauri 2 app with a static frontend in `crates/masterq-gui/ui/` (plain HTML/JS/CSS, no Node
 build step). Audio logic belongs in `masterq-core`; `masterq-gui/src/ops.rs` holds GUI-independent operations with unit
 tests, and `lib.rs` only wraps them as Tauri commands. Run it with `cargo run -p masterq-gui`. On Linux install the
-[WebKitGTK prerequisites](https://v2.tauri.app/start/prerequisites/#linux) first. Do not enable the `mp3` feature in the
-GUI crate (LGPL isolation).
+[WebKitGTK prerequisites](https://v2.tauri.app/start/prerequisites/#linux) first. Keep the GUI's `mp3` feature off by
+default (LGPL isolation).
 
 By contributing you agree that your contributions are dual licensed under MIT OR Apache-2.0.

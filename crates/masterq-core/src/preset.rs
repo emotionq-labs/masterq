@@ -37,6 +37,8 @@ pub struct Preset {
     pub output_format: String,
     /// MP3 constant bitrate in kbps.
     pub mp3_kbps: u32,
+    /// Copy the cover art and tags of MP3 sources to the output.
+    pub keep_metadata: bool,
     /// Output sample rate in Hz. 0 keeps each input's own rate (album `--concat` with
     /// mixed rates then converts everything to the highest rate found).
     pub sample_rate: u32,
@@ -65,6 +67,7 @@ impl Default for Preset {
             dither: true,
             output_format: "wav".into(),
             mp3_kbps: 320,
+            keep_metadata: true,
             sample_rate: 0,
         }
     }

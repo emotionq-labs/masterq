@@ -104,6 +104,48 @@ mod tests {
     }
 
     #[test]
+    fn progress_rises_to_one_and_does_not_change_results() {
+        let a = percussive(44100, 5.3);
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("a.wav");
+        audio::write_wav(&path, &a, BitDepth::F32, false).unwrap();
+
+        let (mut read, mut analyzed) = (Vec::new(), Vec::new());
+        let back = audio::read_with_progress(&path, |p| read.push(p)).unwrap();
+        let an = analysis::analyze_with_progress(&back, "a.wav", |p| analyzed.push(p)).unwrap();
+        for seen in [read, analyzed] {
+            assert!(seen.len() > 5, "{seen:?}");
+            assert!(seen.windows(2).all(|w| w[0] <= w[1]), "{seen:?}");
+            assert!((seen.last().unwrap() - 1.0).abs() < 1e-9, "{seen:?}");
+        }
+
+        // Measuring in steps must equal one pass over the whole signal.
+        use ebur128::Mode;
+        let mode = Mode::I | Mode::LRA | Mode::TRUE_PEAK;
+        let mut whole = ebur128::EbuR128::new(2, 44100, mode).unwrap();
+        let planar: Vec<&[f32]> = back.channels.iter().map(|c| c.as_slice()).collect();
+        whole.add_frames_planar_f32(&planar).unwrap();
+        assert_eq!(
+            an.loudness.integrated_lufs,
+            whole.loudness_global().unwrap()
+        );
+        assert_eq!(an.loudness.lra, whole.loudness_range().unwrap());
+        let peak = whole.true_peak(0).unwrap().max(whole.true_peak(1).unwrap());
+        assert_eq!(an.loudness.true_peak_dbtp, 20.0 * peak.log10());
+    }
+
+    #[test]
+    fn waveform_holds_the_peak_of_each_slice() {
+        let mut a = Audio::silence(1000, 2, 1003);
+        a.channels[1][0] = -0.5;
+        a.channels[0][1002] = 0.25;
+        let w = a.waveform(10);
+        assert_eq!((w.len(), w[0], w[5], w[9]), (10, 0.5, 0.0, 0.25));
+        // Shorter than the number of bars.
+        assert_eq!(Audio::silence(1000, 1, 3).waveform(10), vec![0.0; 10]);
+    }
+
+    #[test]
     fn recommend_is_valid_and_reasoned() {
         let a = tone(44100, 10.0, 0.3);
         let an = analyze(&a, "t.wav").unwrap();
@@ -271,5 +313,39 @@ mod tests {
         let d = audio::read(&p).unwrap();
         assert_eq!(d.channels.len(), 2);
         assert!(d.frames() > 48000);
+    }
+
+    /// A decoded MP3 must line up with its source and keep its full length.
+    #[cfg(feature = "mp3")]
+    #[test]
+    fn mp3_has_no_delay_and_keeps_the_end() {
+        let n = 48_000 * 2 + 317;
+        let mut s = vec![0.0f32; n];
+        for start in [1000, 48_000, n - 400] {
+            for i in 0..60 {
+                s[start + i] = 0.7 * (i as f32 * 0.5).sin();
+            }
+        }
+        let a = Audio::new(48_000, vec![s.clone(), s.clone()]);
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("a.mp3");
+        let o = EncodeOptions {
+            format: OutputFormat::Mp3,
+            depth: BitDepth::B24,
+            dither: false,
+            mp3_kbps: 320,
+        };
+        encode::write(&p, &a, &o).unwrap();
+        let d = audio::read(&p).unwrap();
+        assert_eq!(d.frames(), n);
+        for start in [1000usize, 48_000, n - 400] {
+            let score = |lag: i64| -> f32 {
+                (0..60)
+                    .map(|i| s[start + i] * d.channels[0][(start as i64 + i as i64 + lag) as usize])
+                    .sum()
+            };
+            let best = (-300..300).max_by(|&x, &y| score(x).total_cmp(&score(y)));
+            assert_eq!(best, Some(0), "burst at {start}");
+        }
     }
 }
