@@ -18,10 +18,8 @@ rubato = "5.1.0"
 serde = { version = "1.0.230", features = ["derive"] }
 serde_yaml = "0.9.34"
 symphonia = { version = "0.6.1", features = ["all"] }
-thiserror = "2.0.21"
-
-[dev-dependencies]
 tempfile = "3.27.0"
+thiserror = "2.0.21"
 
 [features]
 default = []
