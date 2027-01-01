@@ -44,7 +44,64 @@ pub fn write(path: &Path, audio: &Audio, o: &EncodeOptions) -> Result<()> {
 }
 
 /// Like [`write`], and also store the source file's metadata. Reports what was carried over.
+///
+/// The file is finished in a temporary folder and then moved to `path`. Writing in place is unreliable in
+/// folders that a cloud client syncs (OneDrive, iCloud, ...), and a failure would destroy the previous file.
 pub fn write_with_tags(
+    path: &Path,
+    audio: &Audio,
+    o: &EncodeOptions,
+    tags: Option<&SourceTags>,
+) -> Result<Option<MetadataReport>> {
+    let failed = |e: &dyn std::fmt::Display| Error::Encode(format!("{}: {e}", path.display()));
+    let parent = match path.parent() {
+        Some(p) if !p.as_os_str().is_empty() => p,
+        _ => Path::new("."),
+    };
+    std::fs::create_dir_all(parent).map_err(|e| failed(&e))?;
+    let dir = tempfile::tempdir().map_err(|e| failed(&e))?;
+    let done = dir.path().join("out");
+    let report = encode(&done, audio, o, tags).map_err(|e| match e {
+        Error::Encode(m) => failed(&m),
+        e => failed(&e),
+    })?;
+    retry(|| move_into_place(&done, parent, path)).map_err(|e| failed(&e))?;
+    Ok(report)
+}
+
+/// Replace `to` with the finished file `from` in one step.
+fn move_into_place(from: &Path, parent: &Path, to: &Path) -> std::io::Result<()> {
+    if std::fs::rename(from, to).is_ok() {
+        return Ok(());
+    }
+    // Usually another drive: copy next to the target first, so that the last step is still a rename.
+    let near = tempfile::Builder::new()
+        .prefix(".masterq-")
+        .tempdir_in(parent)?;
+    let copy = near.path().join("out");
+    std::fs::copy(from, &copy)?;
+    std::fs::rename(&copy, to)
+}
+
+/// Repeat a step that failed because another program, such as a cloud client, was busy with the file.
+fn retry(mut step: impl FnMut() -> std::io::Result<()>) -> std::io::Result<()> {
+    use std::io::ErrorKind::{ResourceBusy, TimedOut};
+    for wait_ms in [250, 1000, 3000] {
+        match step() {
+            Err(e)
+                if matches!(e.kind(), TimedOut | ResourceBusy)
+                    // ERROR_SHARING_VIOLATION
+                    || (cfg!(windows) && e.raw_os_error() == Some(32)) =>
+            {
+                std::thread::sleep(std::time::Duration::from_millis(wait_ms))
+            }
+            result => return result,
+        }
+    }
+    step()
+}
+
+fn encode(
     path: &Path,
     audio: &Audio,
     o: &EncodeOptions,
@@ -189,4 +246,64 @@ fn write_mp3(
     let report = tags.map(|t| t.wrap_mp3(&mut out));
     std::fs::write(path, out)?;
     Ok(report)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::{Error as IoError, ErrorKind};
+
+    fn options(format: OutputFormat) -> EncodeOptions {
+        EncodeOptions {
+            format,
+            depth: BitDepth::B16,
+            dither: false,
+            mp3_kbps: 1, // not a valid bitrate
+        }
+    }
+
+    #[test]
+    fn output_replaces_the_old_file_and_leaves_nothing_else() {
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("new/a.wav");
+        let o = options(OutputFormat::Wav);
+        write(&p, &Audio::silence(8000, 1, 800), &o).unwrap();
+        write(&p, &Audio::silence(8000, 1, 400), &o).unwrap();
+        assert_eq!(audio::read(&p).unwrap().frames(), 400);
+        assert_eq!(std::fs::read_dir(p.parent().unwrap()).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn a_failed_write_keeps_the_old_file_and_names_it() {
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("a.mp3");
+        std::fs::write(&p, b"old").unwrap();
+        let e = write(
+            &p,
+            &Audio::silence(8000, 1, 800),
+            &options(OutputFormat::Mp3),
+        );
+        assert!(e.unwrap_err().to_string().contains("a.mp3"));
+        assert_eq!(std::fs::read(&p).unwrap(), b"old");
+    }
+
+    #[test]
+    fn only_a_busy_file_is_tried_again() {
+        let mut calls = 0;
+        retry(|| {
+            calls += 1;
+            match calls {
+                1 => Err(IoError::from(ErrorKind::TimedOut)),
+                _ => Ok(()),
+            }
+        })
+        .unwrap();
+        assert_eq!(calls, 2);
+        let mut calls = 0;
+        let e = retry(|| {
+            calls += 1;
+            Err(IoError::from(ErrorKind::PermissionDenied))
+        });
+        assert_eq!((e.is_err(), calls), (true, 1));
+    }
 }

@@ -67,6 +67,9 @@ balanced (-12) and loud (-10). Recommendations are heuristics, not a trained mod
   because MP3 output is a basic expectation of a desktop app. In return every archive and installer carries `licenses/` (licence
   texts and how to rebuild with a changed LAME), and the app names LAME in its preferences. The default build stays
   MIT/Apache-2.0 only; do not add other incompatible licences.
+- **Outputs are written in the system's temporary folder, then renamed into place.** Overwriting a 0.7.0 output inside OneDrive
+  failed with `ETIMEDOUT` right after the file was truncated, which also lost the previous result. Do not write in place, and
+  do not stage files next to the target first: the cloud client would pick them up. Other drives get a hidden copy and a rename.
 - **MP3 needs LAME's info tag.** LAME starts the stream with an empty frame reserved for it. Without the tag and a full flush
   (`FlushGap`), the audio came out 2257 samples late and the end was cut. `mp3_has_no_delay_and_keeps_the_end` guards this; A/B
   sync depends on it.
