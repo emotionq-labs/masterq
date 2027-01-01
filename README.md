@@ -23,9 +23,9 @@ verify it with the `.sha256` file, and put `masterq` on your `PATH`:
 
 ```bash
 # example: macOS Apple Silicon
-gh release download v0.6.0 -R emotionq-labs/masterq -p "*aarch64-apple-darwin.tar.gz*"
-shasum -a 256 -c masterq-v0.6.0-aarch64-apple-darwin.tar.gz.sha256
-tar xzf masterq-v0.6.0-aarch64-apple-darwin.tar.gz
+gh release download v0.7.0 -R emotionq-labs/masterq -p "*aarch64-apple-darwin.tar.gz*"
+shasum -a 256 -c masterq-v0.7.0-aarch64-apple-darwin.tar.gz.sha256
+tar xzf masterq-v0.7.0-aarch64-apple-darwin.tar.gz
 ```
 
 The binaries are not code-signed yet. If macOS blocks a browser-downloaded binary, run
@@ -52,7 +52,7 @@ masterq preset list
 ```
 
 **Output formats:** `wav` (default), `flac`, and `mp3`. MP3 uses LAME (LGPL). The prebuilt binaries and
-installers include it from the release after 0.6.0; when building from source it is opt-in:
+installers include it from 0.7.0; when building from source it is opt-in:
 `cargo install --git https://github.com/emotionq-labs/masterq masterq-cli --features mp3`.
 
 **Metadata:** mastering an MP3 keeps its cover art and tags (title, artist, album, lyrics, ...) in every output format. MP3 and

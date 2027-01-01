@@ -2,8 +2,8 @@
 
 **English** · [한국어](HISTORY.ko.md)
 
-What has been built so far, why it was built that way, and what is non-obvious. Status as of **2026-12-31**: latest
-release `v0.6.0` (cover art and metadata of MP3 sources are kept). The exact per-version change list is in
+What has been built so far, why it was built that way, and what is non-obvious. Status as of **2027-01-01**: latest
+release `v0.7.0` (Studio layout, A/B listening and MP3 output in the releases). The exact per-version change list is in
 [CHANGELOG.md](../CHANGELOG.md); what comes next is in [ROADMAP.md](ROADMAP.md).
 
 ## What MasterQ is
@@ -57,6 +57,7 @@ balanced (-12) and loud (-10). Recommendations are heuristics, not a trained mod
 | 0.4.0 | 2026-12-14 | GUI theme setting (System / Light / Dark) and the MasterQ logo in the app header. |
 | 0.5.0 | 2026-12-22 | GUI auto and advanced modes with every mastering value adjustable, and signed in-app updates. |
 | 0.6.0 | 2026-12-31 | Mastering an MP3 keeps its cover art and tags in MP3, WAV and FLAC output. |
+| 0.7.0 | 2027-01-01 | GUI Studio layout, waveforms, loudness-matched A/B listening and real analysis progress; MP3 output in the release binaries. |
 
 ## Decisions and why
 
@@ -80,7 +81,7 @@ balanced (-12) and loud (-10). Recommendations are heuristics, not a trained mod
   because decoding is slow and the rules are cheap. Delivery choices (format, bit depth, sample rate, dither) are shared
   by both modes and never overwritten by a preset. Slider ranges live in `GROUPS` in `ui/app.js`; a new preset
   field needs an entry there.
-- **GUI layout: Studio (after 0.6.0).** Track list, selected track, settings. It was chosen over a goal-first and a
+- **GUI layout: Studio (0.7.0).** Track list, selected track, settings. It was chosen over a goal-first and a
   signal-chain layout because it has room for waveforms and A/B listening. The two lanes (`.lanes` in
   `ui/index.html`) draw peaks from `Audio::waveform`, sent as `waveforms` next to the analysis and the report (not in the CLI's JSON). The panes scroll, not the page, so the run bar is always visible.
   `render()` in `ui/app.js` redraws everything from `state`. A finished result stays on screen when settings change and is
