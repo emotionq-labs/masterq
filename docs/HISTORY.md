@@ -3,7 +3,7 @@
 **English** · [한국어](HISTORY.ko.md)
 
 What has been built so far, why it was built that way, and what is non-obvious. Status as of **2027-01-01**: latest
-release `v0.7.0` (Studio layout, A/B listening and MP3 output in the releases). The exact per-version change list is in
+release `v0.7.1` (outputs are written safely into cloud-synced folders). The exact per-version change list is in
 [CHANGELOG.md](../CHANGELOG.md); what comes next is in [ROADMAP.md](ROADMAP.md).
 
 ## What MasterQ is
@@ -58,6 +58,7 @@ balanced (-12) and loud (-10). Recommendations are heuristics, not a trained mod
 | 0.5.0 | 2026-12-22 | GUI auto and advanced modes with every mastering value adjustable, and signed in-app updates. |
 | 0.6.0 | 2026-12-31 | Mastering an MP3 keeps its cover art and tags in MP3, WAV and FLAC output. |
 | 0.7.0 | 2027-01-01 | GUI Studio layout, waveforms, loudness-matched A/B listening and real analysis progress; MP3 output in the release binaries. |
+| 0.7.1 | 2027-01-01 | Fix: mastering into a cloud-synced folder could time out and leave an empty file. |
 
 ## Decisions and why
 

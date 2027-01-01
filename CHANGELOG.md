@@ -7,6 +7,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ## [Unreleased]
 
+## [0.7.1] - 2027-01-01
+
 ### Fixed
 - Mastering again into a folder that a cloud client syncs (seen with OneDrive) could stop with "Operation timed out" and leave an
   empty file. Every output is now finished in a temporary folder and then replaces the old file in one step, with a few
