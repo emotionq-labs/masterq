@@ -21,9 +21,9 @@ Rust로 만든 크로스플랫폼(macOS · Windows · Linux) 음원 마스터링
 
 ```bash
 # 예: macOS Apple Silicon
-gh release download v0.6.0 -R emotionq-labs/masterq -p "*aarch64-apple-darwin.tar.gz*"
-shasum -a 256 -c masterq-v0.6.0-aarch64-apple-darwin.tar.gz.sha256
-tar xzf masterq-v0.6.0-aarch64-apple-darwin.tar.gz
+gh release download v0.7.0 -R emotionq-labs/masterq -p "*aarch64-apple-darwin.tar.gz*"
+shasum -a 256 -c masterq-v0.7.0-aarch64-apple-darwin.tar.gz.sha256
+tar xzf masterq-v0.7.0-aarch64-apple-darwin.tar.gz
 ```
 
 바이너리는 아직 코드 서명되지 않았습니다. 브라우저로 받은 바이너리를 macOS가 막으면
@@ -49,7 +49,7 @@ masterq track song.wav --sample-rate 48000      # 마스터링 전에 48 kHz로 
 masterq preset list
 ```
 
-**출력 형식:** `wav`(기본), `flac`, `mp3`. MP3는 LAME(LGPL)을 씁니다. 0.6.0 다음 릴리스부터 빌드된 바이너리와 설치 파일에
+**출력 형식:** `wav`(기본), `flac`, `mp3`. MP3는 LAME(LGPL)을 씁니다. 0.7.0부터 빌드된 바이너리와 설치 파일에
 포함되며, 소스에서 빌드할 때는 직접 켜야 합니다:
 `cargo install --git https://github.com/emotionq-labs/masterq masterq-cli --features mp3`
 

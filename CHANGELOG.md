@@ -7,6 +7,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ## [Unreleased]
 
+## [0.7.0] - 2027-01-01
+
 ### Added
 - The desktop app shows the waveform of the selected track, before and after mastering.
 - The desktop app plays the selected track: the original before mastering, and either one afterwards. Click a waveform to play from
@@ -30,6 +32,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 ### Fixed
 - MP3 output started about 50 ms late and lost the same amount at the end. Files now carry the LAME info tag, so they have the
   exact length of the source and play without a gap.
+
+### Known limitations
+- Playback has not been tried on real Windows and Linux machines yet. On Linux it needs GStreamer: the AppImage bundles it, the
+  `.deb` installs its plugins.
 
 ## [0.6.0] - 2026-12-31
 
