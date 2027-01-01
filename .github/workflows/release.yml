@@ -11,6 +11,7 @@ on:
       - .github/scripts/updater-manifest.sh
       - crates/masterq-gui/tauri.conf.json
       - crates/masterq-gui/tauri.updater.conf.json
+      - licenses/**
 
 permissions:
   contents: write
@@ -48,7 +49,7 @@ jobs:
         shell: bash
         run: |
           for target in ${TARGETS//,/ }; do
-            cargo build --release --locked -p masterq-cli --target "$target"
+            cargo build --release --locked -p masterq-cli --features mp3 --target "$target"
           done
       - name: Package
         shell: bash
@@ -59,6 +60,7 @@ jobs:
             name="masterq-${RELEASE_TAG}-${target}"
             mkdir "$name"
             cp "target/$target/release/$exe" LICENSE-MIT LICENSE-APACHE README.md "$name/"
+            cp -R licenses "$name/" # the binary contains LAME (LGPL)
             if [ "$ARCHIVE" = "zip" ]; then
               7z a "$name.zip" "$name" > /dev/null
             else
@@ -83,7 +85,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential libxdo-dev libssl-dev \
-            libayatana-appindicator3-dev librsvg2-dev patchelf xdg-utils
+            libayatana-appindicator3-dev librsvg2-dev patchelf xdg-utils \
+            gstreamer1.0-plugins-base gstreamer1.0-plugins-good # bundled into the AppImage for playback
       - name: Cache tauri-cli
         id: tauri-cli-cache
         uses: actions/cache@v6
@@ -113,12 +116,12 @@ jobs:
           fi
           if [ "${{ matrix.gui }}" = "macos" ]; then
             # one universal (Intel + Apple Silicon) dmg; the target is set explicitly so the output path is fixed
-            cargo tauri build --target universal-apple-darwin --bundles "${{ matrix.gui_bundles }}" ${updater[@]+"${updater[@]}"}
+            cargo tauri build --features mp3 --target universal-apple-darwin --bundles "${{ matrix.gui_bundles }}" ${updater[@]+"${updater[@]}"}
           else
             bundles="${{ matrix.gui_bundles }}"
             # MSI cannot carry a pre-release version (1.0.0-rc.1), so only stable tags get one.
             case "${GITHUB_REF_NAME}" in v*-*) bundles="${bundles/,msi/}" ;; esac
-            cargo tauri build --bundles "$bundles" ${updater[@]+"${updater[@]}"}
+            cargo tauri build --features mp3 --bundles "$bundles" ${updater[@]+"${updater[@]}"}
           fi
       - name: Package GUI installers
         id: gui-package

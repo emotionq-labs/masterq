@@ -30,10 +30,23 @@ fn capabilities() -> Capabilities {
 }
 
 #[tauri::command]
-async fn load(path: PathBuf) -> Result<Loaded, String> {
-    tauri::async_runtime::spawn_blocking(move || ops::load_path(&path))
+async fn load(app: AppHandle, path: PathBuf) -> Result<Loaded, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        ops::load_path(&path, |p| {
+            let _ = app.emit("load://progress", p);
+        })
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Raw bytes (see [`ops::pcm`]), not JSON: a track is tens of megabytes.
+#[tauri::command]
+async fn pcm(path: PathBuf) -> Result<tauri::ipc::Response, String> {
+    tauri::async_runtime::spawn_blocking(move || ops::pcm(&path))
         .await
         .map_err(|e| e.to_string())?
+        .map(tauri::ipc::Response::new)
 }
 
 #[tauri::command]
@@ -88,6 +101,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             capabilities,
             load,
+            pcm,
             master,
             restart
         ])

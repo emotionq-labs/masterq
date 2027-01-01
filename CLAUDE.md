@@ -33,5 +33,5 @@ Open-source cross-platform music mastering tool (Rust core · CLI · Tauri GUI).
 - Before pushing: `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`
   (also with `--features mp3` when touching encoding).
 - Licensing: `MIT OR Apache-2.0`. Do not add dependencies with incompatible licenses to the default build
-  (LGPL LAME is isolated behind the opt-in `mp3` feature and excluded from release binaries).
+  (LGPL LAME is isolated behind the opt-in `mp3` feature; releases enable it and ship `licenses/`).
 - Never modify user audio in place; output goes to `mastered/` unless `--overwrite`.

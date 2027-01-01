@@ -35,6 +35,9 @@ struct Common {
     /// MP3 bitrate in kbps (96|128|160|192|224|256|320)
     #[arg(long)]
     mp3_kbps: Option<u32>,
+    /// Do not copy cover art and tags from MP3 sources
+    #[arg(long)]
+    no_metadata: bool,
     /// Output sample rate in Hz (default: keep each input's rate; `album --concat` with mixed
     /// rates converts to the highest one)
     #[arg(long)]
@@ -136,6 +139,9 @@ fn load_preset(c: &Common) -> Result<Preset> {
     if let Some(k) = c.mp3_kbps {
         p.mp3_kbps = k;
     }
+    if c.no_metadata {
+        p.keep_metadata = false;
+    }
     if let Some(r) = c.sample_rate {
         p.sample_rate = r;
     }
@@ -190,7 +196,7 @@ fn main() -> Result<()> {
             rep.resampled_from_hz = from;
             if !dry_run {
                 // Read before writing: --overwrite may replace a file that aliases the input.
-                let tags = SourceTags::read(&input)?;
+                let tags = SourceTags::read_for(&input, &p)?;
                 rep.metadata = encode::write_with_tags(
                     &out,
                     &m,

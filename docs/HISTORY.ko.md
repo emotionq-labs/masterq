@@ -59,8 +59,12 @@ MP3), `tags`(MP3 원본의 메타데이터), `preset`(YAML), `pipeline`(트랙·
 ## 결정과 이유
 
 - **자체 DSP, ffmpeg 없음.** 플랫폼마다 단일 바이너리이고, 결과를 테스트로 고정할 수 있습니다.
-- **LAME은 기본 빌드에서 제외.** MP3에는 LAME(LGPL-3.0)이 필요해서 opt-in `mp3` feature 뒤에 두고 릴리스 바이너리와 GUI에서는 뺍니다.
-  호환되지 않는 라이선스의 의존성을 기본 빌드에 넣지 않습니다.
+- **LAME은 릴리스에는 넣고 기본 빌드에서는 뺍니다**(소유자 결정, 2027-01-01). MP3에는 `mp3` feature 뒤의 LAME(LGPL)이 필요합니다. 0.6.0까지는
+  릴리스 바이너리에서 뺐지만, 데스크톱 앱에서 MP3 출력은 기본으로 기대하는 기능이라 이제 `release.yml`이 CLI와 설치 파일을
+  `--features mp3`로 빌드합니다. 대신 모든 아카이브와 설치 파일에 `licenses/`(라이선스 전문과 수정한 LAME으로 다시 빌드하는 방법)를 넣고,
+  앱 환경설정에 LAME을 표기합니다. 기본 빌드는 MIT/Apache-2.0만 유지하며, 호환되지 않는 다른 라이선스는 추가하지 않습니다.
+- **MP3에는 LAME info tag가 필요합니다.** LAME은 스트림 맨 앞에 이 태그용 빈 프레임을 둡니다. 태그와 완전한 flush(`FlushGap`)가 없으면 소리가
+  2257샘플 늦게 나오고 끝이 잘렸습니다. `mp3_has_no_delay_and_keeps_the_end`가 이를 검사하며, A/B 싱크가 여기에 달려 있습니다.
 - **정적 프런트엔드의 Tauri.** 유지할 Node 도구 체인이나 번들러가 없고, CSP는 `default-src 'self'`입니다.
 - **GUI 테마는 JavaScript에서 결정.** `ui/theme.js`가 실제 적용할 `light`/`dark` 값을 `<html data-theme>`에 넣으므로, CSS와 로고는
   `prefers-color-scheme`를 쓰지 않습니다(직접 고른 값이 OS 설정보다 우선해야 합니다). CSP가 inline script를 막고 첫 화면부터 테마가
@@ -71,6 +75,20 @@ MP3), `tags`(MP3 원본의 메타데이터), `preset`(YAML), `pipeline`(트랙·
   규칙 계산은 가벼워서 `load`가 분석 결과와 목표별 추천을 한꺼번에 돌려줍니다. 납품 설정(포맷, 비트 심도, 샘플레이트, 디더)은 두
   모드가 공유하며 프리셋이 덮어쓰지 않습니다. 슬라이더 범위는 `ui/app.js`의 `GROUPS`에 있고, 프리셋에 새 필드를 추가하면
   여기에도 넣어야 합니다.
+- **GUI 레이아웃: Studio(0.6.0 이후).** 트랙 목록, 선택한 트랙, 설정으로 나눕니다. 목표 중심안과 시그널 체인안 대신 고른 이유는
+  파형과 A/B 청취가 들어갈 자리가 있기 때문입니다. 두 레인(`ui/index.html`의 `.lanes`)은 `Audio::waveform`의 peak를 그립니다. 이 값은
+  분석 결과와 리포트 옆의 `waveforms`로 보내며 CLI의 JSON에는 없습니다.
+  페이지가 아니라 각 칸이 스크롤되므로 실행 막대가 항상 보입니다. `ui/app.js`의 `render()`가 `state`로 전체를 다시 그립니다. 끝난 결과는
+  설정을 바꿔도 화면에 남고, 설정이 바뀌었다고 표시됩니다. CSP가 외부 글꼴을 막으므로 Inter와 Space Grotesk(OFL 1.1, Latin subset,
+  라이선스는 `ui/fonts/`)를 앱에 포함했고, 다른 문자는 시스템 글꼴을 씁니다.
+- **A/B 재생은 Web Audio를 씁니다**(`ui/player.js`). `lyricq`와 같은 방식이며, 거기서 측정한 결과 `<audio>` 요소는 위치를 추정할 뿐이었습니다.
+  디코딩은 Rust가 하므로(`pcm`, 16비트, 바이너리 IPC라서 CSP에 `connect-src ipc:` 필요) 모든 WebView에서 모든 포맷이 재생되고 파형과 맞습니다.
+  전환할 때는 같은 시계 위에 새 소리를 예약합니다. 선택한 트랙만 메모리에 두며 처음 재생할 때 불러옵니다(48 kHz 스테레오 기준 한쪽당 1분에
+  약 23 MB). Equal loudness는 낮추기만 합니다. WebKitGTK는 GStreamer로 재생하므로 AppImage에 이를 포함하고(`bundleMediaFramework`)
+  `.deb`는 플러그인에 의존합니다.
+- **분석 진행률은 애니메이션이 아니라 실제 값입니다.** core에 `read_with_progress`, `measure_with_progress`, `analyze_with_progress`가
+  있고, `ops::analyze_path`가 파일 크기로 가중해 `load://progress`를 보냅니다. 단계별 비율(`DECODE_SHARE`, `MEASURE_SHARE`)은 릴리스
+  빌드에서 잰 값이며, 디버그 빌드에서는 라우드니스 측정이 훨씬 오래 걸립니다. 이 화면의 파형은 장식입니다.
 - **앱 내 업데이트(0.5.0).** `tauri-plugin-updater`가 `releases/latest/download/latest.json`을 읽습니다. pre-release는 "latest"가 되지
   않으므로 제안되지 않습니다. 설치는 항상 사용자가 확인하고, 마스터링 중에는 막힙니다. 업데이트 서명 키는 OS 코드 서명과 별개라서 Apple·
   Windows 인증서 없이도 동작합니다. **개인 키를 잃으면 이미 설치된 앱을 다시는 업데이트할 수 없으므로** GitHub 밖에 백업해 두세요.
@@ -124,6 +142,8 @@ MP3), `tags`(MP3 원본의 메타데이터), `preset`(YAML), `pipeline`(트랙·
   확인하지 않았습니다.
 - **GUI auto/advanced 모드:** Tauri API를 mock한 브라우저에서 확인했고 `load`는 단위 테스트로 확인했습니다. 패키징한 macOS arm64
   테스트 빌드에서도 두 모드를 실행했습니다. Windows와 Linux에서는 확인하지 않았습니다.
+- **GUI Studio 레이아웃:** Tauri API를 mock한 Chromium에서 820 x 600 이상으로 확인했습니다. 패키징한 앱과 Windows·Linux의 WebView에서는
+  아직 확인하지 않았습니다.
 - **앱 내 업데이트:** macOS arm64에서 테스트 빌드 두 개와 로컬 서버로 전 과정(확인, 서명 검증, 교체, 재시작)을 실행했고, 변조한 파일과
   버전이 다른 파일은 거부되었습니다. Windows, Linux, 실제로 게시된 `latest.json`은 아직 확인하지 않았습니다.
 - **검증하지 못함:** 실제 기기에서 Windows·Linux 설치 파일을 설치해 실행하는 것, Windows SmartScreen 창, OS별 셸에서 앱 아이콘이

@@ -24,6 +24,9 @@ pub struct TrackReport {
     pub resampled_from_hz: Option<u32>,
     /// Metadata copied from an MP3 source; `None` if there was none or nothing was written.
     pub metadata: Option<MetadataReport>,
+    /// Peaks of the mastered audio for drawing ([`Audio::waveform`]); not part of the JSON report.
+    #[serde(skip)]
+    pub waveform: Vec<f32>,
     pub pass: bool,
 }
 
@@ -145,11 +148,15 @@ pub fn master(audio: &Audio, p: &Preset) -> Result<(Audio, Loudness, f64)> {
     Ok((out, m, gain))
 }
 
+/// Bars in a drawn waveform.
+pub const WAVEFORM_BINS: usize = 200;
+
 pub fn master_track(audio: &Audio, p: &Preset, name: &str) -> Result<(Audio, TrackReport)> {
     let before = measure(audio)?;
     let (out, after, gain) = master(audio, p)?;
     let pass = (after.integrated_lufs - p.target_lufs).abs() <= 0.5
         && after.true_peak_dbtp <= p.true_peak_dbtp + 0.05;
+    let waveform = out.waveform(WAVEFORM_BINS);
     Ok((
         out,
         TrackReport {
@@ -161,6 +168,7 @@ pub fn master_track(audio: &Audio, p: &Preset, name: &str) -> Result<(Audio, Tra
             gain_applied_db: gain,
             resampled_from_hz: None,
             metadata: None,
+            waveform,
             pass,
         },
     ))
@@ -276,7 +284,7 @@ pub fn master_album(
                 &out_dir.join(format!("{stem}.{}", fmt.ext())),
                 &out,
                 &enc_opts,
-                SourceTags::read(f)?.as_ref(),
+                SourceTags::read_for(f, p)?.as_ref(),
             )?;
         }
         if opts.concat {
