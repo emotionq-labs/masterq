@@ -7,6 +7,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ## [Unreleased]
 
+## [0.8.0] - 2027-01-03
+
 ### Added
 - The desktop app is available in Korean, English, Simplified Chinese and Japanese, including the reasons for a recommendation and
   error messages. It follows the system language (English if that is another one); choose a language under *Language* in the
