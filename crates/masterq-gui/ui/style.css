@@ -16,6 +16,7 @@
   --warn: #ffc46b; --bad: #ff9aa3; --error-bg: #3a1a22; --error-fg: #ffd9dc;
 }
 * { box-sizing: border-box; }
+:lang(ko) { word-break: keep-all; }
 [hidden] { display: none !important; }
 body {
   margin: 0; height: 100vh; overflow: hidden; display: flex; flex-direction: column;
@@ -157,7 +158,7 @@ td.pass, td.fail { font-weight: 600; }
 .modes input:focus-visible + span, .goals input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
 .goals { display: grid; gap: 8px; }
 .goals label > span { display: flex; justify-content: space-between; align-items: center; height: 44px; padding: 0 14px; border: 1px solid var(--edge); border-radius: 8px; font-weight: 500; }
-.goals label > span > span { font-size: 13px; font-weight: 400; }
+.goals label > span > span:last-child { font-size: 13px; font-weight: 400; }
 .goals input:checked + span { border-color: var(--accent); background: var(--goal); }
 .summary { display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; margin-top: 8px; font-size: 13px; }
 .summary dt { color: var(--muted); }

@@ -15,27 +15,36 @@
       <img class="logo logo-dark" src="logo-dark.png" alt="MasterQ" />
     </div>
     <div class="actions">
-      <button id="open-file">Open file…</button>
-      <button id="open-folder">Open folder…</button>
-      <button id="prefs-toggle" class="icon" aria-label="Preferences" aria-expanded="false" aria-controls="prefs">
+      <button id="open-file" data-i18n="open.file"></button>
+      <button id="open-folder" data-i18n="open.folder"></button>
+      <button id="prefs-toggle" class="icon" data-i18n-label="prefs.title" aria-expanded="false" aria-controls="prefs">
         <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2 4h7M13 4h1M2 12h1M7 12h7" /><circle cx="11" cy="4" r="2" /><circle cx="5" cy="12" r="2" /></svg>
       </button>
     </div>
-    <section id="prefs" class="prefs" aria-label="Preferences" hidden>
-      <label class="split">Theme
+    <section id="prefs" class="prefs" data-i18n-label="prefs.title" hidden>
+      <label class="split"><span data-i18n="prefs.language"></span>
+        <select id="language">
+          <option value="system" data-i18n="prefs.system"></option>
+          <option value="ko" lang="ko">한국어</option>
+          <option value="en" lang="en">English</option>
+          <option value="zh-CN" lang="zh-CN">简体中文</option>
+          <option value="ja" lang="ja">日本語</option>
+        </select>
+      </label>
+      <label class="split"><span data-i18n="prefs.theme"></span>
         <select id="theme">
-          <option value="system">System</option>
-          <option value="light">Light</option>
-          <option value="dark">Dark</option>
+          <option value="system" data-i18n="prefs.system"></option>
+          <option value="light" data-i18n="prefs.light"></option>
+          <option value="dark" data-i18n="prefs.dark"></option>
         </select>
       </label>
       <div id="update-settings" class="stack">
-        <label class="check"><input type="checkbox" id="update-auto" /> Check for updates when the app starts</label>
-        <button id="update-check">Check for updates now</button>
+        <label class="check"><input type="checkbox" id="update-auto" /> <span data-i18n="update.auto"></span></label>
+        <button id="update-check" data-i18n="update.now"></button>
         <span id="update-status" class="muted" role="status"></span>
       </div>
       <span id="version" class="muted"></span>
-      <span id="lame" class="muted" hidden>MP3 encoder: LAME (LGPL), lame.sourceforge.io</span>
+      <span id="lame" class="muted" hidden data-i18n="prefs.lame"></span>
     </section>
   </header>
 
@@ -43,18 +52,18 @@
     <section id="update-box" class="notice update" role="status" hidden>
       <div class="notice-row">
         <strong id="update-title"></strong>
-        <progress id="update-bar" aria-label="Update download" hidden></progress>
+        <progress id="update-bar" data-i18n-label="update.download" hidden></progress>
         <span class="push"></span>
-        <button id="update-later">Later</button>
-        <button id="update-install" class="primary">Install and restart</button>
+        <button id="update-later" data-i18n="update.later"></button>
+        <button id="update-install" class="primary" data-i18n="update.install"></button>
       </div>
-      <details><summary>What is new</summary><pre id="update-notes"></pre></details>
+      <details><summary data-i18n="update.notes"></summary><pre id="update-notes"></pre></details>
     </section>
     <section id="error-box" class="notice error" role="alert" hidden>
       <div class="notice-row">
         <span id="error"></span>
         <span class="push"></span>
-        <button id="error-dismiss">Dismiss</button>
+        <button id="error-dismiss" data-i18n="dismiss"></button>
       </div>
     </section>
   </div>
@@ -62,17 +71,17 @@
   <main id="start" class="stage">
     <div class="dropzone">
       <svg class="wave" aria-hidden="true" viewBox="0 0 1000 120" preserveAspectRatio="none"><path /></svg>
-      <h1>Drop an album folder or a track</h1>
-      <p class="muted">MasterQ measures it and suggests settings. Your original files are never changed.</p>
+      <h1 data-i18n="start.title"></h1>
+      <p class="muted" data-i18n="start.text"></p>
       <div class="row">
-        <button id="start-folder" class="primary">Open folder…</button>
-        <button id="start-file">Open file…</button>
+        <button id="start-folder" class="primary" data-i18n="open.folder"></button>
+        <button id="start-file" data-i18n="open.file"></button>
       </div>
     </div>
   </main>
 
   <main id="analyzing" class="stage" hidden>
-    <div id="load-bar" class="scan-box" role="progressbar" aria-label="Analysis progress" aria-valuemin="0" aria-valuemax="100">
+    <div id="load-bar" class="scan-box" role="progressbar" data-i18n-label="load.progress" aria-valuemin="0" aria-valuemax="100">
       <svg class="wave" aria-hidden="true" viewBox="0 0 1000 120" preserveAspectRatio="none"><path /></svg>
       <div class="played"><svg class="wave" aria-hidden="true" viewBox="0 0 1000 120" preserveAspectRatio="none"><path /></svg></div>
       <div class="scan"></div>
@@ -80,90 +89,90 @@
     <p id="load-percent" class="percent"></p>
     <h1 id="analyzing-title" role="status"></h1>
     <p id="load-file" class="load-file"></p>
-    <p class="muted">Measuring loudness, true peak and tone. Nothing is written yet.</p>
+    <p class="muted" data-i18n="load.text"></p>
   </main>
 
   <main id="album" class="album" hidden>
-    <nav class="tracks" aria-label="Tracks">
+    <nav class="tracks" data-i18n-label="tracks.title">
       <h2 id="album-name"></h2>
       <p id="album-info" class="muted"></p>
       <div id="track-list"></div>
       <p id="track-note" class="muted"></p>
     </nav>
 
-    <section class="detail" aria-label="Selected track">
+    <section class="detail" data-i18n-label="detail.title">
       <div class="track-head">
         <h1 id="track-name"></h1>
         <span id="track-file" class="muted"></span>
       </div>
       <div class="lanes">
         <div class="lane source">
-          <div class="lane-head"><span>Original</span><span id="lane-before"></span></div>
+          <div class="lane-head"><span data-i18n="original"></span><span id="lane-before"></span></div>
           <div class="player-wave" id="lane-before-wave">
             <div class="played"></div>
             <svg class="wave" aria-hidden="true" viewBox="0 0 1000 120" preserveAspectRatio="none"><path id="wave-before" /></svg>
             <div class="scan"></div>
-            <input type="range" id="seek-before" class="seek" min="0" step="any" value="0" aria-label="Original position" />
+            <input type="range" id="seek-before" class="seek" min="0" step="any" value="0" data-i18n-label="seek.original" />
           </div>
         </div>
         <div class="lane mastered">
-          <div class="lane-head"><span>Mastered</span><span id="lane-after"></span></div>
+          <div class="lane-head"><span data-i18n="mastered"></span><span id="lane-after"></span></div>
           <div class="player-wave" id="lane-after-wave">
             <div class="played"></div>
             <svg class="wave" aria-hidden="true" viewBox="0 0 1000 120" preserveAspectRatio="none"><path id="wave-after" /></svg>
             <div class="scan"></div>
-            <input type="range" id="seek-after" class="seek" min="0" step="any" value="0" aria-label="Mastered position" />
+            <input type="range" id="seek-after" class="seek" min="0" step="any" value="0" data-i18n-label="seek.mastered" />
           </div>
-          <p id="wave-empty" class="wave-empty muted">Master to compare it with the original.</p>
+          <p id="wave-empty" class="wave-empty muted" data-i18n="detail.noMaster"></p>
         </div>
       </div>
-      <div class="transport" role="group" aria-label="Playback">
-        <button id="play" class="play" aria-label="Play">
+      <div class="transport" role="group" data-i18n-label="player.title">
+        <button id="play" class="play">
           <svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16"><path id="play-icon" fill="currentColor" /></svg>
         </button>
-        <div class="modes sides" role="radiogroup" aria-label="Listen to">
-          <label><input type="radio" name="side" value="before" checked /><span>Original</span></label>
-          <label><input type="radio" name="side" value="after" /><span>Mastered</span></label>
+        <div class="modes sides" role="radiogroup" data-i18n-label="player.side">
+          <label><input type="radio" name="side" value="before" checked /><span data-i18n="original"></span></label>
+          <label><input type="radio" name="side" value="after" /><span data-i18n="mastered"></span></label>
         </div>
         <span id="time" class="muted"></span>
-        <label class="check"><input type="checkbox" id="sync" checked /> Sync position</label>
-        <label class="check"><input type="checkbox" id="match" checked /> Equal loudness</label>
+        <label class="check"><input type="checkbox" id="sync" checked /> <span data-i18n="player.sync"></span></label>
+        <label class="check"><input type="checkbox" id="match" checked /> <span data-i18n="player.match"></span></label>
       </div>
       <dl id="stats" class="stats"></dl>
       <div id="why">
-        <h2>Why these settings</h2>
+        <h2 data-i18n="why.title"></h2>
         <ul id="reasons" class="reasons"></ul>
       </div>
       <div>
-        <h2>All tracks</h2>
+        <h2 data-i18n="table.title"></h2>
         <div class="table-wrap"><table id="table"></table></div>
       </div>
     </section>
 
-    <aside class="inspector" aria-label="Settings">
+    <aside class="inspector" data-i18n-label="settings.title">
       <fieldset id="controls">
-        <div class="modes" role="radiogroup" aria-label="Mode">
-          <label><input type="radio" name="mode" value="auto" checked /><span>Auto</span></label>
-          <label><input type="radio" name="mode" value="advanced" /><span>Advanced</span></label>
+        <div class="modes" role="radiogroup" data-i18n-label="mode.title">
+          <label><input type="radio" name="mode" value="auto" checked /><span data-i18n="mode.auto"></span></label>
+          <label><input type="radio" name="mode" value="advanced" /><span data-i18n="mode.advanced"></span></label>
         </div>
 
         <div id="auto-panel" class="stack">
-          <h2>Goal</h2>
-          <div id="goals" class="goals" role="radiogroup" aria-label="Goal"></div>
+          <h2 data-i18n="goal.title"></h2>
+          <div id="goals" class="goals" role="radiogroup" data-i18n-label="goal.title"></div>
           <dl id="auto-summary" class="summary"></dl>
         </div>
 
         <div id="advanced-panel" class="stack" hidden>
-          <label class="field">Start from <select id="start-from"></select></label>
-          <button id="reset">Undo my changes</button>
+          <label class="field"><span data-i18n="form.startFrom"></span> <select id="start-from"></select></label>
+          <button id="reset" data-i18n="form.reset"></button>
           <div id="fields"></div>
         </div>
 
         <div class="stack output">
-          <h2>Output</h2>
+          <h2 data-i18n="output.title"></h2>
           <div id="output-fields" class="output-grid"></div>
-          <label class="check" id="concat-field"><input type="checkbox" id="concat" /> One continuous album file</label>
-          <label class="check"><input type="checkbox" id="dry-run" /> Dry run (measure only)</label>
+          <label class="check" id="concat-field"><input type="checkbox" id="concat" /> <span data-i18n="output.concat"></span></label>
+          <label class="check"><input type="checkbox" id="dry-run" /> <span data-i18n="output.dryRun"></span></label>
         </div>
       </fieldset>
     </aside>
@@ -174,17 +183,19 @@
       <div class="status-line" role="status"><strong id="status"></strong> <span id="status-sub"></span></div>
       <div id="out-dir" class="muted path"></div>
     </div>
-    <progress id="bar" value="0" max="1" aria-label="Mastering progress" hidden></progress>
+    <progress id="bar" value="0" max="1" data-i18n-label="run.progress" hidden></progress>
     <div class="actions">
-      <button id="copy-report" hidden>Copy JSON report</button>
-      <button id="clear-out" hidden>Use default folder</button>
-      <button id="pick-out">Output folder…</button>
-      <button id="run" class="primary">Master</button>
+      <button id="copy-report" hidden data-i18n="report.copy"></button>
+      <button id="clear-out" hidden data-i18n="output.useDefault"></button>
+      <button id="pick-out" data-i18n="output.pick"></button>
+      <button id="run" class="primary"></button>
     </div>
   </footer>
 
-  <div id="drop-hint" class="drop-hint" aria-hidden="true" hidden>Drop to analyze</div>
+  <div id="drop-hint" class="drop-hint" aria-hidden="true" hidden data-i18n="start.drop"></div>
 
+  <script src="messages.js"></script>
+  <script src="i18n.js"></script>
   <script src="player.js"></script>
   <script src="app.js"></script>
   <script src="updater.js"></script>

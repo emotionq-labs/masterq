@@ -71,4 +71,8 @@ tests, and `lib.rs` only wraps them as Tauri commands. Run it with `cargo run -p
 [WebKitGTK prerequisites](https://v2.tauri.app/start/prerequisites/#linux) first. Keep the GUI's `mp3` feature off by
 default (LGPL isolation).
 
+Every text of the app is in `ui/messages.js`, in English, Korean, Simplified Chinese and Japanese. Put new text there, not in the HTML or
+the scripts, in all four languages (`ui/i18n.js` explains how to use it). `cargo test -p masterq-gui` fails if a translation or a
+placeholder is missing or a message is unused.
+
 By contributing you agree that your contributions are dual licensed under MIT OR Apache-2.0.

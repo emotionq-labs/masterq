@@ -12,6 +12,12 @@ pub enum Error {
     Preset(String),
     #[error("measurement error: {0}")]
     Measure(String),
+    #[error("no audio files in {0}")]
+    NoAudio(String),
+    #[error("input is silent; cannot reach target loudness")]
+    Silent,
+    #[error("cannot concat tracks with different sample rate/channels")]
+    MixedFormats,
     #[error("{0}")]
     Other(String),
 }
