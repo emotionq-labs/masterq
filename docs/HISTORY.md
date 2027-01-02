@@ -2,8 +2,8 @@
 
 **English** · [한국어](HISTORY.ko.md)
 
-What has been built so far, why it was built that way, and what is non-obvious. Status as of **2027-01-01**: latest
-release `v0.7.1` (outputs are written safely into cloud-synced folders). The exact per-version change list is in
+What has been built so far, why it was built that way, and what is non-obvious. Status as of **2027-01-03**: latest
+release `v0.8.0` (the desktop app in four languages). The exact per-version change list is in
 [CHANGELOG.md](../CHANGELOG.md); what comes next is in [ROADMAP.md](ROADMAP.md).
 
 ## What MasterQ is
@@ -59,6 +59,7 @@ balanced (-12) and loud (-10). Recommendations are heuristics, not a trained mod
 | 0.6.0 | 2026-12-31 | Mastering an MP3 keeps its cover art and tags in MP3, WAV and FLAC output. |
 | 0.7.0 | 2027-01-01 | GUI Studio layout, waveforms, loudness-matched A/B listening and real analysis progress; MP3 output in the release binaries. |
 | 0.7.1 | 2027-01-01 | Fix: mastering into a cloud-synced folder could time out and leave an empty file. |
+| 0.8.0 | 2027-01-03 | GUI in Korean, English, Simplified Chinese and Japanese, with a language setting. |
 
 ## Decisions and why
 
@@ -79,7 +80,7 @@ balanced (-12) and loud (-10). Recommendations are heuristics, not a trained mod
   the CSS and the logo never use `prefers-color-scheme` (a manual choice must beat the OS). It is a separate file loaded in
   `<head>` because the CSP forbids inline scripts and the first paint must already be themed. The choice lives in
   `localStorage`; the native title bar is set with the window `setTheme` API.
-- **GUI languages: our own small i18n, no library.** `ui/messages.js` holds every text as `key: [en, ko, zh-CN, ja]`, and `ui/i18n.js` applies
+- **GUI languages (0.8.0): our own small i18n, no library.** `ui/messages.js` holds every text as `key: [en, ko, zh-CN, ja]`, and `ui/i18n.js` applies
   it in place, so switching needs no reload and keeps the form. The object is valid JSON so that a Rust test can check it without
   Node. Core stays English: a recommendation carries `Note` values (kind plus numbers) that print as English sentences, and the GUI
   gets the structured form (`ops::Advice`) and translates it; `ops::Failure` does the same for errors. Technical details inside an
@@ -166,7 +167,8 @@ balanced (-12) and loud (-10). Recommendations are heuristics, not a trained mod
 - **GUI Studio layout:** checked in Chromium with a mocked Tauri API, from 820 x 600 up. Not yet checked in the packaged app
   or in the WebViews of Windows and Linux.
 - **GUI languages:** all four checked in Chromium with a mocked Tauri API (no untranslated or cut-off text at 1280 x 820 and 820 x 600). The
-  translations have not been reviewed by native speakers of Chinese and Japanese, and the packaged app is not checked yet.
+  translations have not been reviewed by native speakers of Chinese and Japanese, and in the packaged macOS
+  app only the start screen was checked (Chinese and Japanese, following the system language). Not checked on Windows or Linux.
 - **In-app updates:** the full cycle (check, signature, replace, restart) ran on macOS arm64 with two test builds and a local
   server; a modified file and a wrong version were rejected. Windows, Linux and the published `latest.json` are not
   checked yet.
