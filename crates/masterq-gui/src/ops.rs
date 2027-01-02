@@ -563,7 +563,7 @@ mod tests {
         let languages: Vec<&str> = quoted(head.split_once("LANGUAGES = ").unwrap().1, "\"")
             .step_by(2)
             .collect();
-        assert_eq!(languages, ["en", "ko", "zh-CN", "ja"]);
+        assert_eq!(languages, ["en", "ko", "zh-CN", "zh-TW", "ja"]);
         for l in &languages {
             assert!(html.contains(&format!("<option value=\"{l}\" lang")), "{l}");
         }

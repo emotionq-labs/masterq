@@ -7,6 +7,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ## [Unreleased]
 
+### Added
+- The desktop app is also available in Traditional Chinese. With the system setting, it is used for Taiwan, Hong Kong and Macau, which got
+  Simplified Chinese in 0.8.0.
+
 ## [0.8.0] - 2027-01-03
 
 ### Added
