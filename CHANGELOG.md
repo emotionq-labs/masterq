@@ -7,6 +7,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ## [Unreleased]
 
+## [0.8.0] - 2027-01-03
+
+### Added
+- The desktop app is available in Korean, English, Simplified Chinese and Japanese, including the reasons for a recommendation and
+  error messages. It follows the system language (English if that is another one); choose a language under *Language* in the
+  preferences. The change applies at once and keeps the open album and your settings.
+
+### Changed
+- `masterq-core`: `Recommendation::reasons` and `warnings` are now `Note` values (a kind and its numbers) instead of strings. They display
+  and serialize as the same English sentences, so the CLI output and its JSON are unchanged.
+
 ## [0.7.1] - 2027-01-01
 
 ### Fixed

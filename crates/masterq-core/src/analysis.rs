@@ -6,6 +6,7 @@ use crate::audio::Audio;
 use crate::dsp;
 use crate::error::Result;
 use crate::measure::{measure_with_progress, Loudness};
+use crate::note::{as_text, Note, NoteKind};
 use crate::preset::Preset;
 use serde::Serialize;
 
@@ -218,8 +219,10 @@ pub fn analyze_with_progress(
 pub struct Recommendation {
     pub preset: Preset,
     /// One line per decision explaining why.
-    pub reasons: Vec<String>,
-    pub warnings: Vec<String>,
+    #[serde(serialize_with = "as_text")]
+    pub reasons: Vec<Note>,
+    #[serde(serialize_with = "as_text")]
+    pub warnings: Vec<Note>,
 }
 
 /// Max limiter gain reduction (dB) we accept before lowering the target.
@@ -242,21 +245,29 @@ pub fn recommend(a: &Analysis, goal: Goal) -> Recommendation {
         let cap = p.true_peak_dbtp - a.plr_db + MAX_LIMITER_REDUCTION_DB;
         let capped = cap.max(-16.0).min(target);
         if capped < target {
-            why.push(format!(
-                "target {:.1} -> {:.1} LUFS: reaching {:.1} would need ~{:.1} dB limiting (PLR {:.1} dB); capped at {:.0} dB to protect transients",
-                target, capped, target, needed_reduction, a.plr_db, MAX_LIMITER_REDUCTION_DB
+            why.push(Note::new(
+                NoteKind::TargetCapped,
+                &[
+                    (target, 1),
+                    (capped, 1),
+                    (needed_reduction, 1),
+                    (a.plr_db, 1),
+                    (MAX_LIMITER_REDUCTION_DB, 0),
+                ],
             ));
             target = capped;
         }
     } else {
-        why.push(format!(
-            "target {:.1} LUFS for goal; needs only ~{:.1} dB limiting",
-            target,
-            needed_reduction.max(0.0)
+        why.push(Note::new(
+            NoteKind::TargetForGoal,
+            &[(target, 1), (needed_reduction.max(0.0), 1)],
         ));
     }
     p.target_lufs = (target * 10.0).round() / 10.0;
-    why.push("true-peak ceiling -1.0 dBTP: safe margin for lossy codec conversion on streaming platforms".into());
+    why.push(Note::new(
+        NoteKind::TruePeakCeiling,
+        &[(p.true_peak_dbtp, 1)],
+    ));
 
     // High-pass from sub-bass share.
     p.highpass_hz = if a.sub_db < -50.0 {
@@ -269,15 +280,9 @@ pub fn recommend(a: &Analysis, goal: Goal) -> Recommendation {
         25.0
     };
     why.push(if p.highpass_hz == 0.0 {
-        format!(
-            "high-pass off: negligible sub-30Hz energy ({:.0} dB)",
-            a.sub_db
-        )
+        Note::new(NoteKind::HighpassOff, &[(a.sub_db, 0)])
     } else {
-        format!(
-            "high-pass {:.0} Hz: sub-30Hz energy {:.0} dB relative to total",
-            p.highpass_hz, a.sub_db
-        )
+        Note::new(NoteKind::Highpass, &[(p.highpass_hz, 0), (a.sub_db, 0)])
     });
 
     // Bass mono from low-band stereo width.
@@ -290,14 +295,11 @@ pub fn recommend(a: &Analysis, goal: Goal) -> Recommendation {
             0.0
         };
         why.push(if p.mono_below_hz == 0.0 {
-            format!(
-                "bass-mono off: low end already near mono (side {:.0} dB)",
-                a.low_side_db
-            )
+            Note::new(NoteKind::BassMonoOff, &[(a.low_side_db, 0)])
         } else {
-            format!(
-                "bass-mono below {:.0} Hz: low-band side energy {:.0} dB",
-                p.mono_below_hz, a.low_side_db
+            Note::new(
+                NoteKind::BassMono,
+                &[(p.mono_below_hz, 0), (a.low_side_db, 0)],
             )
         });
     } else {
@@ -309,23 +311,20 @@ pub fn recommend(a: &Analysis, goal: Goal) -> Recommendation {
     if a.plr_db > 18.0 || lra > 12.0 {
         p.comp_ratio = 2.0;
         p.comp_threshold_db = (a.loudness.integrated_lufs + 3.0).round();
-        why.push(format!(
-            "compressor 2.0:1 @ {:.0} dB: wide dynamics (PLR {:.1} dB, LRA {:.1} LU)",
-            p.comp_threshold_db, a.plr_db, lra
+        why.push(Note::new(
+            NoteKind::CompressorWide,
+            &[(p.comp_threshold_db, 0), (a.plr_db, 1), (lra, 1)],
         ));
     } else if a.plr_db > 12.0 {
         p.comp_ratio = 1.5;
         p.comp_threshold_db = (a.loudness.integrated_lufs + 3.0).round();
-        why.push(format!(
-            "compressor 1.5:1 @ {:.0} dB: moderate dynamics (PLR {:.1} dB)",
-            p.comp_threshold_db, a.plr_db
+        why.push(Note::new(
+            NoteKind::CompressorModerate,
+            &[(p.comp_threshold_db, 0), (a.plr_db, 1)],
         ));
     } else {
         p.comp_ratio = 1.0;
-        why.push(format!(
-            "compressor off: already dense (PLR {:.1} dB)",
-            a.plr_db
-        ));
+        why.push(Note::new(NoteKind::CompressorOff, &[(a.plr_db, 1)]));
     }
 
     // Tonal balance (heuristic thresholds).
@@ -336,55 +335,50 @@ pub fn recommend(a: &Analysis, goal: Goal) -> Recommendation {
     } else {
         0.0
     };
-    why.push(match p.tilt_db {
-        t if t > 0.0 => format!(
-            "tilt +1.0 dB: dark balance (high/mid {:.1} dB)",
-            a.brightness_db
-        ),
-        t if t < 0.0 => format!(
-            "tilt -1.0 dB: bright balance (high/mid {:.1} dB)",
-            a.brightness_db
-        ),
-        _ => format!("tilt 0: balanced (high/mid {:.1} dB)", a.brightness_db),
-    });
+    let tilt = match p.tilt_db {
+        t if t > 0.0 => NoteKind::TiltDark,
+        t if t < 0.0 => NoteKind::TiltBright,
+        _ => NoteKind::TiltBalanced,
+    };
+    why.push(Note::new(tilt, &[(a.brightness_db, 1)]));
 
     // Warnings.
     if a.clipped_samples > 0 {
-        warn.push(format!("{} clipped runs (>=3 samples at full scale): source is already distorted; re-export with headroom", a.clipped_samples));
+        warn.push(Note::new(
+            NoteKind::Clipped,
+            &[(a.clipped_samples as f64, 0)],
+        ));
     }
     if a.dc_offset > 0.002 {
-        warn.push(format!(
-            "DC offset {:.4}: high-pass will remove it",
-            a.dc_offset
-        ));
+        warn.push(Note::new(NoteKind::DcOffset, &[(a.dc_offset, 4)]));
     }
     if let Some(c) = a.correlation {
         if c < 0.0 {
-            warn.push(format!(
-                "L/R correlation {:.2} < 0: phase problems, will collapse in mono",
-                c
-            ));
+            warn.push(Note::new(NoteKind::OutOfPhase, &[(c, 2)]));
         } else if c < 0.3 {
-            warn.push(format!(
-                "L/R correlation {:.2}: very wide, check mono compatibility",
-                c
-            ));
+            warn.push(Note::new(NoteKind::VeryWide, &[(c, 2)]));
         }
     }
     if a.loudness.integrated_lufs <= -150.0 {
-        warn.push("silent or too short to measure loudness".into());
+        warn.push(Note::new(NoteKind::Unmeasurable, &[]));
     }
     if a.sample_rate < 44100 {
-        warn.push(format!(
-            "sample rate {} Hz is below 44.1 kHz",
-            a.sample_rate
+        warn.push(Note::new(
+            NoteKind::LowSampleRate,
+            &[(a.sample_rate as f64, 0)],
         ));
     }
     if a.leading_silence_secs > 1.0 {
-        warn.push(format!("{:.1}s leading silence", a.leading_silence_secs));
+        warn.push(Note::new(
+            NoteKind::LeadingSilence,
+            &[(a.leading_silence_secs, 1)],
+        ));
     }
     if a.trailing_silence_secs > 3.0 {
-        warn.push(format!("{:.1}s trailing silence", a.trailing_silence_secs));
+        warn.push(Note::new(
+            NoteKind::TrailingSilence,
+            &[(a.trailing_silence_secs, 1)],
+        ));
     }
     Recommendation {
         preset: p,
@@ -413,9 +407,9 @@ pub fn recommend_album(analyses: &[Analysis], goal: Goal) -> Recommendation {
         .fold(0.0, f64::max);
     base.comp_ratio = recs.iter().map(|r| r.preset.comp_ratio).fold(0.0, f64::max);
     base.tilt_db = 0.0;
-    let mut why = vec![format!(
-        "album target {:.1} LUFS = most conservative per-track target (goal {:.0}); deviation across tracks is then removed by loudness matching",
-        base.target_lufs, goal.lufs()
+    let mut why = vec![Note::new(
+        NoteKind::AlbumTarget,
+        &[(base.target_lufs, 1), (goal.lufs(), 0)],
     )];
     let lo = analyses
         .iter()
@@ -425,17 +419,18 @@ pub fn recommend_album(analyses: &[Analysis], goal: Goal) -> Recommendation {
         .iter()
         .map(|a| a.loudness.integrated_lufs)
         .fold(f64::MIN, f64::max);
-    why.push(format!(
-        "source loudness spread {:.1} LU ({:.1}..{:.1}); will be matched",
-        hi - lo,
-        lo,
-        hi
+    why.push(Note::new(
+        NoteKind::AlbumSpread,
+        &[(hi - lo, 1), (lo, 1), (hi, 1)],
     ));
-    why.push("high-pass / bass-mono / compression use the strictest per-track need; tilt kept 0 so album tone is not altered per track".into());
+    why.push(Note::new(NoteKind::AlbumShared, &[]));
     let mut warn = Vec::new();
     for (a, r) in analyses.iter().zip(&recs) {
         for w in &r.warnings {
-            warn.push(format!("{}: {}", a.file, w));
+            warn.push(Note {
+                file: Some(a.file.clone()),
+                ..w.clone()
+            });
         }
     }
     Recommendation {

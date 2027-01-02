@@ -119,9 +119,7 @@ pub fn master(audio: &Audio, p: &Preset) -> Result<(Audio, Loudness, f64)> {
     );
     let pre = measure(&base)?;
     if pre.integrated_lufs <= -150.0 {
-        return Err(Error::Other(
-            "input is silent; cannot reach target loudness".into(),
-        ));
+        return Err(Error::Silent);
     }
     let (mut out, m, gain) = search(
         p.target_lufs - pre.integrated_lufs,
@@ -245,10 +243,7 @@ pub fn master_album(
 ) -> Result<AlbumReport> {
     let files = list_tracks(input_dir)?;
     if files.is_empty() {
-        return Err(Error::Other(format!(
-            "no audio files in {}",
-            input_dir.display()
-        )));
+        return Err(Error::NoAudio(input_dir.display().to_string()));
     }
     let fmt = OutputFormat::parse(&p.output_format).unwrap_or(OutputFormat::Wav);
     let enc_opts = EncodeOptions {
@@ -297,11 +292,7 @@ pub fn master_album(
                     c.append_silence(p.gap_secs);
                     c.append(&out);
                 }
-                Some(_) => {
-                    return Err(Error::Other(
-                        "cannot concat tracks with different sample rate/channels".into(),
-                    ))
-                }
+                Some(_) => return Err(Error::MixedFormats),
             }
         }
         reports.push(rep);
