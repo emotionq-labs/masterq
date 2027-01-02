@@ -13,12 +13,12 @@ const i18n = (() => {
   const lives = new Map();
   const listeners = [];
 
-  // The first OS language the app has; any Chinese gets Simplified Chinese.
+  // The first OS language the app has. Chinese is Traditional for Taiwan, Hong Kong, Macau and "Hant", else Simplified.
   function osLanguage() {
     for (const tag of navigator.languages) {
       const base = tag.toLowerCase().split("-")[0];
-      const found = LANGUAGES.find((l) => l.split("-")[0] === base);
-      if (found) return found;
+      if (base === "zh") return /^zh-(hant|tw|hk|mo)\b/i.test(tag) ? "zh-TW" : "zh-CN";
+      if (LANGUAGES.includes(base)) return base;
     }
     return "en";
   }

@@ -84,8 +84,8 @@ analysis, choose the settings, and master with a progress bar. There are two mod
 
 Output format, bit depth, sample rate and dither are available in both modes. Choosing MP3 shows an option to keep or drop the cover art and metadata of MP3 sources. Originals are never modified; output goes to `mastered/` next to the input (or a folder you choose, never the input folder itself).
 The track list shows every track; select one to see its waveform and loudness before and after mastering.
-The preferences button at the top right has the language: **System** (follows the OS, the default), **한국어**, **English**, **简体中文** or
-**日本語**. It also has the theme: **System** (follows the OS, the default), **Light** or **Dark**.
+The preferences button at the top right has the language: **System** (follows the OS, the default), **한국어**, **English**, **简体中文**,
+**繁體中文** or **日本語**. It also has the theme: **System** (follows the OS, the default), **Light** or **Dark**.
 
 **Listening:** play the selected track with the button below the waveforms, or click (or drag on) a waveform to play from that
 place. Before mastering you hear the original; afterwards you can switch between *Original* and *Mastered* while it plays.

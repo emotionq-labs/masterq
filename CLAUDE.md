@@ -25,7 +25,7 @@ Open-source cross-platform music mastering tool (Rust core · CLI · Tauri GUI).
   A new version entry must exist in both changelogs before tagging.
 - **Pull request descriptions** are written in English and Korean.
 - CLI `--help` and runtime messages stay English. Code comments in English.
-- GUI text is in four languages (English, Korean, Simplified Chinese, Japanese) in `crates/masterq-gui/ui/messages.js`; a test checks that
+- GUI text is in five languages (English, Korean, Simplified and Traditional Chinese, Japanese) in `crates/masterq-gui/ui/messages.js`; a test checks that
   none is missing. A new reason or warning in `masterq-core` (`note.rs`) and a new `Failure` (`ops.rs`) need a message there too.
 - Commit messages follow the contributor's convention (Korean or English; see `CONTRIBUTING.md`).
 
