@@ -3,7 +3,7 @@
 pub mod ops;
 
 use masterq_core::Preset;
-use ops::{Capabilities, Loaded, MasterRequest, MasterResult};
+use ops::{Capabilities, Failure, Loaded, MasterRequest, MasterResult};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use tauri::{AppHandle, Emitter};
@@ -30,27 +30,27 @@ fn capabilities() -> Capabilities {
 }
 
 #[tauri::command]
-async fn load(app: AppHandle, path: PathBuf) -> Result<Loaded, String> {
+async fn load(app: AppHandle, path: PathBuf) -> Result<Loaded, Failure> {
     tauri::async_runtime::spawn_blocking(move || {
         ops::load_path(&path, |p| {
             let _ = app.emit("load://progress", p);
         })
     })
     .await
-    .map_err(|e| e.to_string())?
+    .map_err(|e| Failure::Other(e.to_string()))?
 }
 
 /// Raw bytes (see [`ops::pcm`]), not JSON: a track is tens of megabytes.
 #[tauri::command]
-async fn pcm(path: PathBuf) -> Result<tauri::ipc::Response, String> {
+async fn pcm(path: PathBuf) -> Result<tauri::ipc::Response, Failure> {
     tauri::async_runtime::spawn_blocking(move || ops::pcm(&path))
         .await
-        .map_err(|e| e.to_string())?
+        .map_err(|e| Failure::Other(e.to_string()))?
         .map(tauri::ipc::Response::new)
 }
 
 #[tauri::command]
-async fn master(app: AppHandle, args: MasterArgs) -> Result<MasterResult, String> {
+async fn master(app: AppHandle, args: MasterArgs) -> Result<MasterResult, Failure> {
     tauri::async_runtime::spawn_blocking(move || {
         let req = MasterRequest {
             path: args.path,
@@ -71,7 +71,7 @@ async fn master(app: AppHandle, args: MasterArgs) -> Result<MasterResult, String
         })
     })
     .await
-    .map_err(|e| e.to_string())?
+    .map_err(|e| Failure::Other(e.to_string()))?
 }
 
 /// Start the version an update has just installed.

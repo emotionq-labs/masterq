@@ -3,16 +3,47 @@
 use masterq_core::pipeline::{list_tracks, to_rate, TrackReport, WAVEFORM_BINS};
 use masterq_core::{
     analysis::analyze_with_progress, audio, encode, master_album, master_track, recommend,
-    recommend_album, AlbumOptions, Analysis, BitDepth, EncodeOptions, Goal, OutputFormat, Preset,
-    Recommendation, SourceTags,
+    recommend_album, AlbumOptions, Analysis, BitDepth, EncodeOptions, Error, Goal, Note,
+    OutputFormat, Preset, Recommendation, SourceTags,
 };
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 
-type Res<T> = Result<T, String>;
+type Res<T> = Result<T, Failure>;
 
-fn err<E: std::fmt::Display>(e: E) -> String {
-    e.to_string()
+/// Why an operation failed. The frontend has a translated sentence per kind (`error.<kind>` in
+/// `ui/messages.js`); the detail is a path or a technical message and stays as it is.
+#[derive(Debug, Serialize)]
+#[serde(tag = "kind", content = "detail", rename_all = "snake_case")]
+pub enum Failure {
+    MissingPath(String),
+    NoAudio(String),
+    SameFolder,
+    OutputExists(String),
+    Silent,
+    MixedFormats,
+    Io(String),
+    Decode(String),
+    Encode(String),
+    Other(String),
+}
+
+impl From<Error> for Failure {
+    fn from(e: Error) -> Self {
+        match e {
+            Error::NoAudio(dir) => Self::NoAudio(dir),
+            Error::Silent => Self::Silent,
+            Error::MixedFormats => Self::MixedFormats,
+            Error::Io(e) => Self::Io(e.to_string()),
+            Error::Decode(m) => Self::Decode(m),
+            Error::Encode(m) => Self::Encode(m),
+            e => Self::Other(e.to_string()),
+        }
+    }
+}
+
+fn missing(path: &Path) -> Failure {
+    Failure::MissingPath(path.display().to_string())
 }
 
 #[derive(Serialize)]
@@ -36,14 +67,14 @@ pub fn capabilities() -> Capabilities {
 /// Audio files for a path: the file itself, or every track in a folder (album order).
 fn files_for(path: &Path) -> Res<Vec<PathBuf>> {
     let files = if path.is_dir() {
-        list_tracks(path).map_err(err)?
+        list_tracks(path)?
     } else if path.is_file() {
         vec![path.to_path_buf()]
     } else {
-        return Err(format!("{} does not exist", path.display()));
+        return Err(missing(path));
     };
     if files.is_empty() {
-        return Err(format!("no audio files in {}", path.display()));
+        return Err(Failure::NoAudio(path.display().to_string()));
     }
     Ok(files)
 }
@@ -100,11 +131,10 @@ pub fn analyze_path(
             }
         };
         report(0.0);
-        let a = audio::read_with_progress(f, |p| report(p * DECODE_SHARE)).map_err(err)?;
+        let a = audio::read_with_progress(f, |p| report(p * DECODE_SHARE))?;
         let analysis = analyze_with_progress(&a, &name, |p| {
             report(DECODE_SHARE + (1.0 - DECODE_SHARE) * p)
-        })
-        .map_err(err)?;
+        })?;
         report(1.0);
         out.0.push(analysis);
         out.1.push(a.waveform(WAVEFORM_BINS));
@@ -116,10 +146,14 @@ pub fn analyze_path(
 /// A decoded track for playback: `u32` sample rate, channels and frames, then one `i16` plane per channel,
 /// all little endian. Core decodes it, so it lines up with the waveform in every format.
 pub fn pcm(path: &Path) -> Res<Vec<u8>> {
-    let a = audio::read(path).map_err(err)?;
+    let a = audio::read(path)?;
     let mut out = Vec::with_capacity(12 + a.frames() * a.channels.len() * 2);
     for n in [a.sample_rate as usize, a.channels.len(), a.frames()] {
-        out.extend(u32::try_from(n).map_err(err)?.to_le_bytes());
+        out.extend(
+            u32::try_from(n)
+                .map_err(|e| Failure::Other(e.to_string()))?
+                .to_le_bytes(),
+        );
     }
     for &s in a.channels.iter().flatten() {
         out.extend(((s * 32768.0).round() as i16).to_le_bytes()); // `as` saturates
@@ -127,12 +161,30 @@ pub fn pcm(path: &Path) -> Res<Vec<u8>> {
     Ok(out)
 }
 
+/// A [`Recommendation`] with structured notes, which the frontend shows in the chosen language.
+#[derive(Serialize)]
+pub struct Advice {
+    pub preset: Preset,
+    pub reasons: Vec<Note>,
+    pub warnings: Vec<Note>,
+}
+
+impl From<Recommendation> for Advice {
+    fn from(r: Recommendation) -> Self {
+        Self {
+            preset: r.preset,
+            reasons: r.reasons,
+            warnings: r.warnings,
+        }
+    }
+}
+
 /// One recommendation per goal.
 #[derive(Serialize)]
 pub struct Recommendations {
-    pub streaming: Recommendation,
-    pub balanced: Recommendation,
-    pub loud: Recommendation,
+    pub streaming: Advice,
+    pub balanced: Advice,
+    pub loud: Advice,
 }
 
 #[derive(Serialize)]
@@ -149,9 +201,11 @@ pub struct Loaded {
 /// and the rules are cheap, so switching the goal later needs no second pass over the audio.
 pub fn load_path(path: &Path, progress: impl FnMut(LoadProgress)) -> Res<Loaded> {
     let (analysis, waveforms) = analyze_path(path, progress)?;
-    let rec = |goal| match analysis.as_slice() {
-        [one] => recommend(one, goal),
-        many => recommend_album(many, goal),
+    let rec = |goal| {
+        Advice::from(match analysis.as_slice() {
+            [one] => recommend(one, goal),
+            many => recommend_album(many, goal),
+        })
     };
     let recommendations = Recommendations {
         streaming: rec(Goal::Streaming),
@@ -198,7 +252,7 @@ pub fn master_path(
     progress: impl FnMut(usize, usize, &str),
 ) -> Res<MasterResult> {
     let p = &req.preset;
-    p.validate().map_err(err)?;
+    p.validate()?;
     let is_dir = req.path.is_dir();
     let input_dir = if is_dir {
         req.path.clone()
@@ -216,10 +270,7 @@ pub fn master_path(
         }
     });
     if same_dir(&out_dir, &input_dir) {
-        return Err(
-            "output folder must differ from the input folder (originals are never overwritten)"
-                .into(),
-        );
+        return Err(Failure::SameFolder);
     }
     if is_dir {
         let rep = master_album(
@@ -231,8 +282,7 @@ pub fn master_path(
                 dry_run: req.dry_run,
             },
             progress,
-        )
-        .map_err(err)?;
+        )?;
         let ext = OutputFormat::parse(&p.output_format)
             .unwrap_or(OutputFormat::Wav)
             .ext();
@@ -271,7 +321,7 @@ fn master_single(
     mut progress: impl FnMut(usize, usize, &str),
 ) -> Res<MasterResult> {
     if !input.is_file() {
-        return Err(format!("{} does not exist", input.display()));
+        return Err(missing(input));
     }
     let fmt = OutputFormat::parse(&p.output_format).unwrap_or(OutputFormat::Wav);
     let stem = input
@@ -280,19 +330,16 @@ fn master_single(
         .unwrap_or_default();
     let out = out_dir.join(format!("{stem}.{}", fmt.ext()));
     if !dry_run && out.exists() {
-        return Err(format!(
-            "{} already exists; choose another output folder",
-            out.display()
-        ));
+        return Err(Failure::OutputExists(out.display().to_string()));
     }
     let name = file_name(input);
     progress(1, 1, &name);
     let target = (p.sample_rate != 0).then_some(p.sample_rate);
-    let (a, from) = to_rate(audio::read(input).map_err(err)?, target).map_err(err)?;
-    let (m, mut rep) = master_track(&a, p, &name).map_err(err)?;
+    let (a, from) = to_rate(audio::read(input)?, target)?;
+    let (m, mut rep) = master_track(&a, p, &name)?;
     rep.resampled_from_hz = from;
     if !dry_run {
-        let tags = SourceTags::read_for(input, p).map_err(err)?;
+        let tags = SourceTags::read_for(input, p)?;
         rep.metadata = encode::write_with_tags(
             &out,
             &m,
@@ -303,8 +350,7 @@ fn master_single(
                 mp3_kbps: p.mp3_kbps,
             },
             tags.as_ref(),
-        )
-        .map_err(err)?;
+        )?;
     }
     let pass = rep.pass;
     Ok(MasterResult {
@@ -343,7 +389,8 @@ fn same_dir(a: &Path, b: &Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use masterq_core::Audio;
+    use masterq_core::{Audio, NoteKind};
+    use std::collections::{BTreeMap, BTreeSet};
 
     fn write_tone(path: &Path, fs: u32, amp: f32) {
         let n = fs as usize * 4;
@@ -453,13 +500,19 @@ mod tests {
         assert!(res.outputs[0].exists());
         assert_eq!(std::fs::read(&f).unwrap(), before);
         // A second run must not replace the earlier output.
-        assert!(master_path(&req, |_, _, _| {}).is_err());
+        assert!(matches!(
+            master_path(&req, |_, _, _| {}),
+            Err(Failure::OutputExists(_))
+        ));
         // Writing into the input folder is refused.
         let bad = MasterRequest {
             out_dir: Some(d.path().to_path_buf()),
             ..req
         };
-        assert!(master_path(&bad, |_, _, _| {}).is_err());
+        assert!(matches!(
+            master_path(&bad, |_, _, _| {}),
+            Err(Failure::SameFolder)
+        ));
     }
 
     #[test]
@@ -486,5 +539,98 @@ mod tests {
         assert_eq!(res.sample_rate_hz, Some(48000));
         assert!(res.concat_file.is_some());
         assert!(res.max_deviation_lu.unwrap() <= res.tolerance_lu.unwrap());
+    }
+
+    /// Text after every `start` up to the next quote.
+    fn quoted<'a>(src: &'a str, start: &'a str) -> impl Iterator<Item = &'a str> {
+        src.split(start)
+            .skip(1)
+            .map(|rest| rest.split('"').next().unwrap())
+    }
+
+    #[test]
+    fn every_text_is_translated() {
+        let html = include_str!("../ui/index.html");
+        let app = include_str!("../ui/app.js");
+        let updater = include_str!("../ui/updater.js");
+        let source = include_str!("../ui/messages.js");
+        let (head, json) = source.split_once("const MESSAGES = ").unwrap();
+        let json = json.trim_end().trim_end_matches(';');
+        let messages: BTreeMap<String, Vec<String>> = serde_json::from_str(json).unwrap();
+        // A repeated key would silently replace the first one.
+        assert_eq!(json.matches("\": [").count(), messages.len());
+
+        let languages: Vec<&str> = quoted(head.split_once("LANGUAGES = ").unwrap().1, "\"")
+            .step_by(2)
+            .collect();
+        assert_eq!(languages, ["en", "ko", "zh-CN", "ja"]);
+        for l in &languages {
+            assert!(html.contains(&format!("<option value=\"{l}\" lang")), "{l}");
+        }
+
+        // Same placeholders in every language.
+        let placeholders = |text: &str| -> BTreeSet<String> {
+            text.split('{')
+                .skip(1)
+                .map(|p| p.split('}').next().unwrap().to_string())
+                .collect()
+        };
+        for (key, texts) in &messages {
+            assert_eq!(texts.len(), languages.len(), "{key}");
+            for text in texts {
+                assert!(!text.trim().is_empty(), "{key}");
+                assert_eq!(placeholders(text), placeholders(&texts[0]), "{key}: {text}");
+            }
+        }
+
+        // Every key in use has a message.
+        let has = |key: &str| assert!(messages.contains_key(key), "no message {key}");
+        quoted(html, "data-i18n=\"").for_each(has);
+        quoted(html, "data-i18n-label=\"").for_each(has);
+        for js in [app, updater] {
+            quoted(js, " t(\"")
+                .chain(quoted(js, "(t(\""))
+                .chain(quoted(js, "[t(\""))
+                .chain(quoted(js, "i18n: \""))
+                .for_each(has);
+        }
+        let (_, groups) = app.split_once("const GROUPS = ").unwrap();
+        for name in quoted(groups.split_once("\n];").unwrap().0, "[\"") {
+            let keys = [format!("group.{name}"), format!("field.{name}")];
+            assert!(keys.iter().any(|k| messages.contains_key(k)), "{name}");
+        }
+        for &kind in NoteKind::ALL {
+            let name = serde_json::to_value(kind).unwrap();
+            let key = format!("note.{}", name.as_str().unwrap());
+            has(&key);
+            assert_eq!(messages[&key][0], kind.template());
+        }
+        let text = String::new;
+        for failure in [
+            Failure::MissingPath(text()),
+            Failure::NoAudio(text()),
+            Failure::SameFolder,
+            Failure::OutputExists(text()),
+            Failure::Silent,
+            Failure::MixedFormats,
+            Failure::Io(text()),
+            Failure::Decode(text()),
+            Failure::Encode(text()),
+            Failure::Other(text()),
+        ] {
+            let v = serde_json::to_value(failure).unwrap();
+            has(&format!("error.{}", v["kind"].as_str().unwrap()));
+        }
+
+        // And every message is used; these prefixes are completed at run time.
+        let dynamic = ["note.", "error.", "group.", "field.", "goal."];
+        for key in messages.keys() {
+            let literal = format!("\"{key}\"");
+            assert!(
+                dynamic.iter().any(|p| key.starts_with(p))
+                    || [html, app, updater].iter().any(|s| s.contains(&literal)),
+                "unused message {key}"
+            );
+        }
     }
 }

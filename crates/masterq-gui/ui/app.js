@@ -20,47 +20,49 @@ const state = {
   base: null, baseRec: null, touched: false,
 };
 const player = new Player((path) => invoke("pcm", { path }));
-const GOALS = [["streaming", "Streaming"], ["balanced", "Balanced"], ["loud", "Loud"]];
+const GOALS = ["streaming", "balanced", "loud"];
 
-// Advanced settings: [group, [[key, label, min, max, step], ...]]. The slider and the number box share
-// the range; the number box also takes values between the steps.
+// Advanced settings: [group, [[key, min, max, step], ...]], named by the messages group.* and field.*. The slider
+// and the number box share the range; the number box also takes values between the steps.
 const GROUPS = [
-  ["Loudness", [
-    ["target_lufs", "Target loudness (LUFS)", -40, 0, 0.1],
-    ["true_peak_dbtp", "True-peak ceiling (dBTP)", -12, 0, 0.1],
+  ["loudness", [
+    ["target_lufs", -40, 0, 0.1],
+    ["true_peak_dbtp", -12, 0, 0.1],
   ]],
-  ["Tone and low end", [
-    ["highpass_hz", "High-pass (Hz, 0 = off)", 0, 200, 1],
-    ["tilt_db", "Tilt (dB, + brighter)", -6, 6, 0.1],
-    ["mono_below_hz", "Bass mono below (Hz, 0 = off)", 0, 500, 1],
+  ["tone", [
+    ["highpass_hz", 0, 200, 1],
+    ["tilt_db", -6, 6, 0.1],
+    ["mono_below_hz", 0, 500, 1],
   ]],
-  ["Compressor", [
-    ["comp_threshold_db", "Threshold (dB)", -70, 0, 0.5],
-    ["comp_ratio", "Ratio (1 = off)", 1, 10, 0.1],
-    ["comp_attack_ms", "Attack (ms)", 0.1, 200, 0.1],
-    ["comp_release_ms", "Release (ms)", 1, 2000, 1],
+  ["compressor", [
+    ["comp_threshold_db", -70, 0, 0.5],
+    ["comp_ratio", 1, 10, 0.1],
+    ["comp_attack_ms", 0.1, 200, 0.1],
+    ["comp_release_ms", 1, 2000, 1],
   ]],
-  ["Limiter", [
-    ["limiter_lookahead_ms", "Look-ahead (ms)", 0.1, 20, 0.1],
-    ["limiter_release_ms", "Release (ms)", 1, 1000, 1],
+  ["limiter", [
+    ["limiter_lookahead_ms", 0.1, 20, 0.1],
+    ["limiter_release_ms", 1, 1000, 1],
   ]],
-  ["Fades (every track)", [
-    ["fade_in_secs", "Fade in (s)", 0, 30, 0.1],
-    ["fade_out_secs", "Fade out (s)", 0, 30, 0.1],
+  ["fades", [
+    ["fade_in_secs", 0, 30, 0.1],
+    ["fade_out_secs", 0, 30, 0.1],
   ]],
-  ["Album", [
-    ["gap_secs", "Gap in the continuous file (s)", 0, 30, 0.1],
-    ["match_tolerance_lu", "Match tolerance (LU)", 0, 6, 0.1],
+  ["album", [
+    ["gap_secs", 0, 30, 0.1],
+    ["match_tolerance_lu", 0, 6, 0.1],
   ]],
 ];
 const FIELDS = GROUPS.flatMap(([group, fields]) => fields.map((f) => [group, ...f]));
 const SAMPLE_RATES = [44100, 48000, 88200, 96000, 176400, 192000];
 
-// Build elements without innerHTML: file names and messages are untrusted text.
+// Build elements without innerHTML: file names and messages are untrusted text. `i18n` is the message key of
+// the element's text, for elements that are not rebuilt when the language changes.
 function h(tag, props = {}, ...kids) {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(props)) {
     if (k === "class") el.className = v;
+    else if (k === "i18n") el.dataset.i18n = v;
     else el.setAttribute(k, v);
   }
   for (const kid of kids) el.append(kid);
@@ -77,9 +79,19 @@ const trackName = (file) => {
   return stem.replace(/^\d{1,3}[\s._-]+/, "") || stem;
 };
 
-function showError(msg) {
-  $("error").textContent = msg || "";
-  $("error-box").hidden = !msg;
+// `text` is a function, so an error on screen follows a language change; null hides it.
+function showError(text) {
+  i18n.live($("error"), text || (() => ""));
+  $("error-box").hidden = !text;
+}
+
+// An error that carries its text as a function.
+const translatedError = (text) => Object.assign(new Error(text()), { text });
+
+// Text of a caught error: one of ours, a `Failure` of ops.rs, or anything else.
+function errorText(e) {
+  if (e && e.text) return e.text();
+  return e && e.kind ? t(`error.${e.kind}`, [e.detail]) : String(e);
 }
 
 // One of "start", "analyzing" or "album".
@@ -94,35 +106,29 @@ function setBusy(busy) {
   renderPlayer();
 }
 
-function renderTable(table, head, rows) {
-  table.replaceChildren(
-    h("thead", {}, h("tr", {}, ...head.map((t) => h("th", {}, t)))),
-    h("tbody", {}, ...rows.map((r) => h("tr", {}, ...r.map((c) => (c instanceof Node ? c : h("td", {}, String(c))))))),
-  );
-}
-
 function buildFields() {
   $("fields").replaceChildren(...GROUPS.map(([group, fields]) =>
-    h("div", { class: "group", role: "group", "aria-label": group }, h("h3", {}, group), ...fields.map(([key, label, min, max, step]) => {
+    h("div", { class: "group", role: "group", "data-i18n-label": `group.${group}` }, h("h3", { i18n: `group.${group}` }), ...fields.map(([key, min, max, step]) => {
       const num = h("input", { type: "number", id: `f-${key}`, min, max, step });
-      const range = h("input", { type: "range", id: `r-${key}`, min, max, step, "aria-label": `${group}: ${label}` });
+      const range = h("input", { type: "range", id: `r-${key}`, min, max, step, "data-i18n-label": `group.${group} field.${key}` });
       num.addEventListener("input", () => { if (num.value !== "") range.value = num.value; onEdit(); });
       range.addEventListener("input", () => { num.value = range.value; onEdit(); });
-      return h("div", { class: "param", id: `p-${key}` }, h("label", { for: `f-${key}` }, label), num, range);
+      return h("div", { class: "param", id: `p-${key}` }, h("label", { for: `f-${key}`, i18n: `field.${key}` }), num, range);
     }))));
 
   // Delivery choices belong to neither mode: presets and recommendations leave them alone.
   const formats = ["wav", "flac", ...(state.caps.mp3 ? ["mp3"] : [])];
+  const option = (v, text = v) => h("option", { value: v }, text);
   const sel = (id, label, opts, cls = "") =>
-    h("label", { class: `field ${cls}` }, label, h("select", { id }, ...opts.map(([v, t]) => h("option", { value: v }, t))));
+    h("label", { class: `field ${cls}` }, h("span", { i18n: label }), h("select", { id }, ...opts));
   $("output-fields").replaceChildren(
-    sel("f-output_format", "Format", formats.map((f) => [f, f])),
-    sel("f-bit_depth", "Bit depth", ["16", "24", "32f"].map((b) => [b, b])),
-    sel("f-sample_rate", "Sample rate", [[0, "keep original"], ...SAMPLE_RATES.map((r) => [r, `${r} Hz`])], "wide"),
-    h("label", { class: "check wide" }, h("input", { type: "checkbox", id: "f-dither" }), "Dither"),
+    sel("f-output_format", "output.format", formats.map((f) => option(f))),
+    sel("f-bit_depth", "output.bitDepth", ["16", "24", "32f"].map((b) => option(b))),
+    sel("f-sample_rate", "output.sampleRate", [h("option", { value: 0, i18n: "output.keepRate" }), ...SAMPLE_RATES.map((r) => option(r, `${r} Hz`))], "wide"),
+    h("label", { class: "check wide" }, h("input", { type: "checkbox", id: "f-dither" }), h("span", { i18n: "output.dither" })),
     h("div", { class: "wide", id: "keep-metadata-field" },
-      h("label", { class: "check" }, h("input", { type: "checkbox", id: "f-keep_metadata", checked: "" }), "Keep cover art and metadata"),
-      h("p", { class: "muted", id: "keep-metadata-note" }, "Only MP3 sources have metadata to keep.")),
+      h("label", { class: "check" }, h("input", { type: "checkbox", id: "f-keep_metadata", checked: "" }), h("span", { i18n: "output.keepMetadata" })),
+      h("p", { class: "muted", id: "keep-metadata-note", i18n: "output.keepMetadataNote" })),
   );
   const p = state.caps.presets[0];
   for (const key of ["output_format", "bit_depth", "sample_rate"]) $(`f-${key}`).value = p[key];
@@ -151,11 +157,12 @@ function onEdit() {
 
 function readForm() {
   const p = structuredClone(state.base);
-  for (const [group, key, label, min, max] of FIELDS) {
+  for (const [group, key, min, max] of FIELDS) {
+    const field = () => `${t(`group.${group}`)} – "${t(`field.${key}`)}"`;
     const raw = $(`f-${key}`).value;
     const v = Number(raw);
-    if (raw === "" || !Number.isFinite(v)) throw new Error(`${group} – "${label}" is not a number`);
-    if (v < min || v > max) throw new Error(`${group} – "${label}" must be between ${min} and ${max}`);
+    if (raw === "" || !Number.isFinite(v)) throw translatedError(() => t("form.notNumber", { field: field() }));
+    if (v < min || v > max) throw translatedError(() => t("form.outOfRange", { field: field(), min, max }));
     p[key] = v;
   }
   return p;
@@ -189,13 +196,16 @@ function startFrom(value) {
   }
 }
 
+// A reason or warning of a recommendation (`Note` in masterq-core).
+const noteText = (n) => (n.file ? `${n.file}: ` : "") + t(`note.${n.kind}`, n.values);
+
 function describe(p) {
   return [
-    ["True-peak ceiling", `${fmt(p.true_peak_dbtp)} dBTP`],
-    ["High-pass", p.highpass_hz > 0 ? `${p.highpass_hz} Hz` : "off"],
-    ["Tilt", `${signed(p.tilt_db)} dB`],
-    ["Bass mono below", p.mono_below_hz > 0 ? `${p.mono_below_hz} Hz` : "off"],
-    ["Compressor", p.comp_ratio > 1 ? `${p.comp_ratio}:1 at ${fmt(p.comp_threshold_db, 0)} dB` : "off"],
+    [t("summary.truePeak"), `${fmt(p.true_peak_dbtp)} dBTP`],
+    [t("summary.highpass"), p.highpass_hz > 0 ? `${p.highpass_hz} Hz` : t("off")],
+    [t("summary.tilt"), `${signed(p.tilt_db)} dB`],
+    [t("summary.mono"), p.mono_below_hz > 0 ? `${p.mono_below_hz} Hz` : t("off")],
+    [t("summary.compressor"), p.comp_ratio > 1 ? t("summary.ratio", { ratio: p.comp_ratio, threshold: fmt(p.comp_threshold_db, 0) }) : t("off")],
   ];
 }
 
@@ -249,7 +259,7 @@ function render() {
   for (const id of ["f-bit_depth", "f-dither"]) $(id).disabled = mp3;
   if (!state.recs) return;
 
-  for (const [goal] of GOALS) {
+  for (const goal of GOALS) {
     $(`goal-${goal}`).checked = goal === state.goal;
     $(`goal-${goal}-lufs`).textContent = `${fmt(state.recs[goal].preset.target_lufs)} LUFS`;
   }
@@ -257,8 +267,8 @@ function render() {
   const rec = auto ? currentRec() : state.baseRec;
   $("why").hidden = !rec;
   $("reasons").replaceChildren(
-    ...(rec ? rec.reasons.map((t) => h("li", {}, t)) : []),
-    ...(rec ? rec.warnings.map((t) => h("li", { class: "warn" }, t)) : []),
+    ...(rec ? rec.reasons.map((n) => h("li", {}, noteText(n))) : []),
+    ...(rec ? rec.warnings.map((n) => h("li", { class: "warn" }, noteText(n))) : []),
   );
   renderTracks();
   renderDetail();
@@ -276,7 +286,7 @@ function renderTracks() {
     let value = fmt(a.loudness.integrated_lufs);
     let cls = "value";
     if (running) {
-      value = i < running.index - 1 ? "Done" : i === running.index - 1 ? "Working" : "";
+      value = i < running.index - 1 ? t("tracks.done") : i === running.index - 1 ? t("tracks.working") : "";
       cls += " pass";
     } else if (r) {
       value = fmt(r.after.integrated_lufs);
@@ -299,7 +309,7 @@ function renderTracks() {
     return b;
   });
   $("track-list").replaceChildren(...buttons);
-  $("track-note").textContent = running ? "Mastering in order" : state.report ? "LUFS after mastering" : "LUFS of the source";
+  $("track-note").textContent = t(running ? "tracks.noteRunning" : state.report ? "tracks.noteAfter" : "tracks.noteSource");
 }
 
 function renderDetail() {
@@ -309,20 +319,21 @@ function renderDetail() {
   // A finished track is compared with the target it was mastered to, not with later edits.
   const target = r ? r.target_lufs : plannedTarget();
   $("track-name").textContent = trackName(a.file);
-  $("track-file").textContent = `${a.file} · ${a.sample_rate} Hz · ${a.channels === 1 ? "mono" : a.channels === 2 ? "stereo" : `${a.channels} channels`}`;
+  $("track-file").textContent = `${a.file} · ${a.sample_rate} Hz · ${a.channels === 1 ? t("detail.mono") : a.channels === 2 ? t("detail.stereo") : t("detail.channels", { n: a.channels })}`;
   $("lane-before").textContent = `${fmt(before.integrated_lufs)} LUFS`;
-  $("lane-after").textContent = r ? `${fmt(r.after.integrated_lufs)} LUFS` : "not made yet";
+  $("lane-after").textContent = r ? `${fmt(r.after.integrated_lufs)} LUFS` : t("detail.notMade");
   $("lane-after").classList.toggle("pending", !r);
   $("wave-before").setAttribute("d", wavePath(state.waveforms[state.selected]));
   $("wave-after").setAttribute("d", r ? wavePath(state.report.waveforms[state.selected]) : "");
   $("lane-after-wave").hidden = !r;
   $("wave-empty").hidden = !!r;
+  const was = (x, d) => t("stat.was", { value: fmt(x, d) });
   const stats = [
-    ["Loudness", fmt((r ? r.after : before).integrated_lufs), "LUFS", r ? (r.pass ? `was ${fmt(before.integrated_lufs)}` : `target ${fmt(target)}`) : `target ${fmt(target)}`],
-    ["True peak", fmt((r ? r.after : before).true_peak_dbtp, 2), "dBTP", r ? `was ${fmt(before.true_peak_dbtp, 2)}` : "source"],
-    ["Gain", signed(r ? r.gain_applied_db : target - before.integrated_lufs), "dB", r ? "applied" : "estimate"],
-    ["LRA", fmt((r ? r.after : before).lra), "LU", r ? `was ${fmt(before.lra)}` : "source"],
-    ["PLR", fmt(a.plr_db), "dB", "source"],
+    [t("stat.loudness"), fmt((r ? r.after : before).integrated_lufs), "LUFS", r && r.pass ? was(before.integrated_lufs) : t("stat.target", { value: fmt(target) })],
+    [t("stat.truePeak"), fmt((r ? r.after : before).true_peak_dbtp, 2), "dBTP", r ? was(before.true_peak_dbtp, 2) : t("stat.source")],
+    [t("stat.gain"), signed(r ? r.gain_applied_db : target - before.integrated_lufs), "dB", t(r ? "stat.applied" : "stat.estimate")],
+    ["LRA", fmt((r ? r.after : before).lra), "LU", r ? was(before.lra) : t("stat.source")],
+    ["PLR", fmt(a.plr_db), "dB", t("stat.source")],
   ];
   $("stats").replaceChildren(...stats.map(([k, v, unit, sub]) => h("div", {},
     h("dt", {}, k), h("dd", { class: "num" }, v, " ", h("span", { class: "unit" }, unit)), h("dd", { class: "sub" }, sub))));
@@ -345,13 +356,13 @@ function openTrack() {
 const applyMatch = () => player.setGains($("match").checked ? state.matched : { before: 1, after: 1 });
 
 // Playback errors (a file that was moved or deleted) end up in the error notice.
-const reportErrors = (started) => started.catch((e) => showError(`Playback: ${e}`));
+const reportErrors = (started) => started.catch((e) => showError(() => t("player.failed", { error: errorText(e) })));
 
 const ICONS = { play: "M4 1.5v13l10-6.5z", pause: "M3 2h4v12H3zM9 2h4v12H9z" };
 
 function renderPlayer() {
   const active = player.playing || player.loading;
-  $("play").setAttribute("aria-label", active ? "Pause" : "Play");
+  $("play").setAttribute("aria-label", t(active ? "player.pause" : "player.play"));
   $("play").classList.toggle("loading", player.loading);
   $("play-icon").setAttribute("d", active ? ICONS.pause : ICONS.play);
   const both = player.has("after");
@@ -410,14 +421,14 @@ function initPlayer() {
 function renderTable() {
   const r = state.report;
   const head = r
-    ? ["File", "Before", "After (LUFS)", "True peak", "Gain", "Resampled", ""]
-    : ["File", "Length", "Rate", "Ch", "LUFS", "LRA", "True peak", "PLR", "Clipped"];
+    ? [t("table.file"), t("table.before"), t("table.after"), t("stat.truePeak"), t("stat.gain"), t("table.resampled"), ""]
+    : [t("table.file"), t("table.length"), t("table.rate"), t("table.channels"), "LUFS", "LRA", t("stat.truePeak"), "PLR", t("table.clipped")];
   const rows = r
-    ? r.tracks.map((t) => [
-      h("td", { title: t.file }, t.file), fmt(t.before.integrated_lufs), fmt(t.after.integrated_lufs),
-      `${fmt(t.after.true_peak_dbtp, 2)} dBTP`, `${signed(t.gain_applied_db)} dB`,
-      t.resampled_from_hz ? `from ${t.resampled_from_hz} Hz` : "—",
-      h("td", { class: t.pass ? "pass" : "fail" }, t.pass ? "PASS" : "FAIL"),
+    ? r.tracks.map((x) => [
+      h("td", { title: x.file }, x.file), fmt(x.before.integrated_lufs), fmt(x.after.integrated_lufs),
+      `${fmt(x.after.true_peak_dbtp, 2)} dBTP`, `${signed(x.gain_applied_db)} dB`,
+      x.resampled_from_hz ? t("table.from", { rate: x.resampled_from_hz }) : "—",
+      h("td", { class: x.pass ? "pass" : "fail" }, t(x.pass ? "pass" : "fail")),
     ])
     : state.analysis.map((a) => [
       h("td", { title: a.file }, a.file), fmtTime(a.duration_secs), `${a.sample_rate} Hz`, a.channels,
@@ -425,7 +436,7 @@ function renderTable() {
       `${fmt(a.plr_db)} dB`, a.clipped_samples,
     ]);
   $("table").replaceChildren(
-    h("thead", {}, h("tr", {}, ...head.map((t) => h("th", { scope: "col" }, t)))),
+    h("thead", {}, h("tr", {}, ...head.map((text) => h("th", { scope: "col" }, text)))),
     h("tbody", {}, ...rows.map((row) => h("tr", {}, ...row.map((c) => (c instanceof Node ? c : h("td", {}, String(c))))))),
   );
 }
@@ -438,28 +449,28 @@ function renderStatus() {
   status.className = r && !p ? (r.pass ? "pass" : "fail") : "";
   $("bar").hidden = !p;
   $("copy-report").hidden = !r || !!p;
-  $("run").textContent = p ? "Mastering…" : r ? "Master again" : n > 1 ? `Master ${n} tracks` : "Master";
+  $("run").textContent = p ? t("run.running") : r ? t("run.again") : n > 1 ? t("run.masterMany", { n }) : t("run.master");
   if (p) {
-    status.textContent = p.total ? `Mastering ${p.index} of ${p.total}` : "Starting…";
+    status.textContent = p.total ? t("status.track", p) : t("status.starting");
     sub.textContent = p.file;
     $("bar").max = p.total || 1;
     $("bar").value = Math.max(0, p.index - 1);
   } else if (r) {
-    status.textContent = r.pass ? "PASS" : "FAIL";
+    status.textContent = t(r.pass ? "pass" : "fail");
     sub.textContent = [
-      state.stale ? "Settings changed since this run" : "",
-      state.dryRun ? "Dry run, nothing was written" : "",
-      r.max_deviation_lu == null ? "" : `Max deviation ${fmt(r.max_deviation_lu, 2)} LU (tolerance ${fmt(r.tolerance_lu)})`,
+      state.stale ? t("status.stale") : "",
+      state.dryRun ? t("status.dryRun") : "",
+      r.max_deviation_lu == null ? "" : t("status.deviation", { value: fmt(r.max_deviation_lu, 2), tolerance: fmt(r.tolerance_lu) }),
       r.sample_rate_hz ? `${r.sample_rate_hz} Hz` : "",
-      r.concat_file ? `Continuous: ${r.concat_file}` : "",
+      r.concat_file ? t("status.concat", { file: r.concat_file }) : "",
     ].filter(Boolean).join(" · ");
   } else {
-    status.textContent = "Ready";
-    sub.textContent = "Originals are never changed";
+    status.textContent = t("status.ready");
+    sub.textContent = t("status.untouched");
   }
   sub.parentElement.title = sub.textContent;
   const written = r && !p && !state.dryRun && !state.stale;
-  const out = written ? `Saved in ${r.output_dir}` : `Output: ${state.outDir || "mastered/ next to the input"}`;
+  const out = written ? t("output.saved", { dir: r.output_dir }) : t("output.planned", { dir: state.outDir || t("output.default") });
   $("out-dir").textContent = $("out-dir").title = out;
   $("clear-out").hidden = !state.outDir || !!p;
 }
@@ -470,15 +481,15 @@ function showLoadProgress({ fraction, index, total, file }) {
   $("load-bar").style.setProperty("--done", `${fraction * 100}%`);
   $("load-bar").setAttribute("aria-valuenow", percent);
   $("load-percent").textContent = `${percent}%`;
-  $("load-file").textContent = total > 1 ? `Track ${index} of ${total}: ${file}` : "";
+  i18n.live($("load-file"), () => (total > 1 ? t("load.track", { index, total, file }) : ""));
 }
 
 async function loadPath(path) {
   if (state.busy) return;
-  showError("");
+  showError(null);
   player.pause();
   setBusy(true);
-  $("analyzing-title").textContent = `Analyzing ${basename(path)}…`;
+  i18n.live($("analyzing-title"), () => t("load.title", { name: basename(path) }));
   showLoadProgress({ fraction: 0, index: 0, total: 0, file: "" });
   showView("analyzing");
   try {
@@ -495,7 +506,8 @@ async function loadPath(path) {
     state.selected = 0;
     const n = state.analysis.length;
     $("album-name").textContent = basename(path);
-    $("album-info").textContent = `${n} track${n === 1 ? "" : "s"}, ${fmtTime(state.analysis.reduce((t, a) => t + a.duration_secs, 0))}`;
+    const time = fmtTime(state.analysis.reduce((sum, a) => sum + a.duration_secs, 0));
+    i18n.live($("album-info"), () => t(n === 1 ? "tracks.one" : "tracks.many", { n, time }));
     $("concat").disabled = n < 2;
     if (n < 2) $("concat").checked = false;
     // A tuned form is kept for the next file, but the old file's reasons no longer apply.
@@ -506,7 +518,7 @@ async function loadPath(path) {
     player.open(null, null); // the same file may have new content
     openTrack();
   } catch (e) {
-    showError(String(e));
+    showError(() => errorText(e));
   } finally {
     setBusy(false);
     showView(state.path ? "album" : "start");
@@ -519,9 +531,9 @@ async function pick(directory) {
 }
 
 async function run() {
-  showError("");
+  showError(null);
   let preset;
-  try { preset = currentPreset(); } catch (e) { return showError(e.message); }
+  try { preset = currentPreset(); } catch (e) { return showError(() => errorText(e)); }
   const dryRun = $("dry-run").checked;
   setBusy(true);
   state.report = null;
@@ -535,7 +547,7 @@ async function run() {
     state.dryRun = dryRun;
     state.stale = false;
   } catch (e) {
-    showError(String(e));
+    showError(() => errorText(e));
   } finally {
     state.progress = null;
     setBusy(false);
@@ -580,23 +592,30 @@ async function init() {
   drawWaves();
   initPrefs();
   initPlayer();
-  $("error-dismiss").addEventListener("click", () => showError(""));
+  $("error-dismiss").addEventListener("click", () => showError(null));
   state.caps = await invoke("capabilities");
   $("version").textContent = `MasterQ v${state.caps.version}`;
   $("lame").hidden = !state.caps.mp3;
   buildFields();
-  $("goals").replaceChildren(...GOALS.map(([goal, label]) => {
+  $("goals").replaceChildren(...GOALS.map((goal) => {
     const input = h("input", { type: "radio", name: "goal", id: `goal-${goal}`, value: goal });
     input.addEventListener("change", () => setGoal(goal));
-    return h("label", {}, input, h("span", {}, label, h("span", { id: `goal-${goal}-lufs` })));
+    return h("label", {}, input, h("span", {}, h("span", { i18n: `goal.${goal}` }), h("span", { id: `goal-${goal}-lufs` })));
   }));
   const from = $("start-from");
+  const option = (value, text) => {
+    const el = h("option", { value });
+    i18n.live(el, text);
+    return el;
+  };
   from.replaceChildren(
     // Shown, never picked: the form was tuned for an earlier file.
-    h("option", { value: "", hidden: "", disabled: "" }, "My settings"),
-    ...GOALS.map(([goal]) => h("option", { value: `goal:${goal}` }, `Recommended, ${goal}`)),
-    ...state.caps.presets.map((p) => h("option", { value: `preset:${p.name}` }, `Preset: ${p.name}`)),
+    h("option", { value: "", hidden: "", disabled: "", i18n: "form.mine" }),
+    ...GOALS.map((goal) => option(`goal:${goal}`, () => t("form.recommended", { goal: t(`goal.${goal}`).toLowerCase() }))),
+    ...state.caps.presets.map((p) => option(`preset:${p.name}`, () => t("form.preset", { name: p.name }))),
   );
+  i18n.translate(document); // the elements built above
+  i18n.onChange(() => { render(); renderPlayer(); });
   fillForm(state.caps.presets[0]);
   from.addEventListener("change", () => startFrom(from.value));
   for (const el of document.querySelectorAll('input[name="mode"]')) el.addEventListener("change", () => setMode(el.value));
@@ -621,8 +640,8 @@ async function init() {
   $("copy-report").addEventListener("click", async () => {
     const b = $("copy-report");
     await navigator.clipboard.writeText(JSON.stringify({ ...state.report, waveforms: undefined }, null, 2));
-    b.textContent = "Copied";
-    setTimeout(() => { b.textContent = "Copy JSON report"; }, 1500);
+    b.textContent = t("report.copied");
+    setTimeout(() => { b.textContent = t("report.copy"); }, 1500);
   });
 
   await listen("load://progress", (e) => showLoadProgress(e.payload));
@@ -641,4 +660,4 @@ async function init() {
   });
 }
 
-init().catch((e) => showError(String(e)));
+init().catch((e) => showError(() => errorText(e)));

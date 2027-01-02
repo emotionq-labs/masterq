@@ -70,4 +70,8 @@ cargo test --workspace
 이를 Tauri 커맨드로 감싸기만 합니다. `cargo run -p masterq-gui`로 실행합니다. Linux에서는 먼저
 [WebKitGTK 사전 요구 사항](https://v2.tauri.app/start/prerequisites/#linux)을 설치하세요. GUI의 `mp3` feature는 기본으로 켜지 마세요(LGPL 격리).
 
+앱의 모든 문구는 `ui/messages.js`에 영어, 한국어, 중국어(간체), 일본어로 있습니다. 새 문구는 HTML이나 스크립트가 아니라 이 파일에 네 언어를
+모두 넣으세요(사용법은 `ui/i18n.js`에 있습니다). 번역이나 placeholder가 빠졌거나 쓰지 않는 문구가 있으면
+`cargo test -p masterq-gui`가 실패합니다.
+
 기여하면 기여물이 MIT OR Apache-2.0 이중 라이선스로 제공되는 데 동의한 것으로 봅니다.
