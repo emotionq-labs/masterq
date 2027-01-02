@@ -3,7 +3,7 @@
 **English** · [한국어](HISTORY.ko.md)
 
 What has been built so far, why it was built that way, and what is non-obvious. Status as of **2027-01-03**: latest
-release `v0.8.0` (the desktop app in four languages). The exact per-version change list is in
+release `v0.9.0` (Traditional Chinese in the desktop app). The exact per-version change list is in
 [CHANGELOG.md](../CHANGELOG.md); what comes next is in [ROADMAP.md](ROADMAP.md).
 
 ## What MasterQ is
@@ -60,6 +60,7 @@ balanced (-12) and loud (-10). Recommendations are heuristics, not a trained mod
 | 0.7.0 | 2027-01-01 | GUI Studio layout, waveforms, loudness-matched A/B listening and real analysis progress; MP3 output in the release binaries. |
 | 0.7.1 | 2027-01-01 | Fix: mastering into a cloud-synced folder could time out and leave an empty file. |
 | 0.8.0 | 2027-01-03 | GUI in Korean, English, Simplified Chinese and Japanese, with a language setting. |
+| 0.9.0 | 2027-01-03 | GUI in Traditional Chinese. |
 
 ## Decisions and why
 
